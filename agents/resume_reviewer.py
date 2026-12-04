@@ -1,5 +1,22 @@
 import re
 from agents.base_agent import BaseAgent
+from utils.heuristic_extractors import (
+    BULLET_PREFIX, YEAR_PATTERN, clean_lines, extract_contact, extract_education, extract_name,
+    extract_listed_skills, extract_skills, split_sections, strip_bullet,
+)
+
+SKILL_LABEL_LINE = re.compile(
+    r"^\s*(?:technical\s+|core\s+|key\s+)?(?:skills|tools|technologies|languages|frameworks)\s*[:\-]",
+    re.IGNORECASE)
+
+COMMON_SKILL_CATALOG = [
+    "Python", "SQL", "Excel", "Financial Modeling", "Data Analysis", "Machine Learning", "Power BI",
+    "Tableau", "AWS", "Azure", "GCP", "Git", "Docker", "Kubernetes", "Java", "C++", "C#", "Go",
+    "JavaScript", "TypeScript", "React", "R", "Statistics", "Spark", "Hadoop", "Airflow", "dbt",
+    "Snowflake", "Looker", "SAP", "Salesforce", "JIRA", "Agile", "Scrum", "Product Management",
+    "Stakeholder Management", "Business Analysis", "Digital Transformation", "Power Query", "DAX",
+    "NLP", "Deep Learning", "TensorFlow", "PyTorch", "Pandas", "NumPy", "Linux", "Problem Solving",
+]
 
 class ResumeReviewerAgent(BaseAgent):
     def __init__(self, api_key: str = None):
@@ -63,86 +80,76 @@ Return a JSON object with this exact structure:
 
     def _generate_failsafe_resume(self, resume_text: str = "", error_reason: str = "") -> dict:
         """
-        Deterministic failsafe generator creating a fully populated resume intelligence profile
-        using heuristic extraction when LLM generation or parsing encounters an exception.
+        Offline failsafe profile extractor. It reports only what is literally present in the
+        resume. Anything it cannot find is left empty, never invented, because this output is
+        shown to candidates when no API quota is available.
         """
-        text = resume_text or ""
-        lines = [line.strip() for line in text.split("\n") if line.strip()]
+        text = (resume_text or "").replace("﻿", "")
+        lines = clean_lines(text)
+        sections = split_sections(lines)
 
-        # Heuristic candidate name extraction
-        candidate_name = "Candidate"
-        if lines:
-            first_line = lines[0]
-            if len(first_line) < 40 and not any(kw in first_line.lower() for kw in ["resume", "curriculum", "cv", "profile", "contact"]):
-                candidate_name = first_line
+        candidate_name = extract_name(lines) or "Candidate"
+        contact = extract_contact(text)
+        # Catalog matches plus the skills the candidate literally lists (no duplicates, order kept).
+        skills = []
+        seen_skills = set()
+        inline_skill_lines = [line for line in lines if SKILL_LABEL_LINE.match(line)]
+        listed = extract_listed_skills(sections.get("skills", []) + inline_skill_lines)
+        for skill in extract_skills(text, COMMON_SKILL_CATALOG) + listed:
+            if skill.lower() not in seen_skills:
+                seen_skills.add(skill.lower())
+                skills.append(skill)
+        education = extract_education(lines, sections)
 
-        # Heuristic contact info
-        email_match = re.search(r'[\w\.-]+@[\w\.-]+\.\w+', text)
-        phone_match = re.search(r'(\+?\d[\d\s\-\(\)]{8,}\d)', text)
+        summary_lines = sections.get("summary", [])
+        summary = " ".join(summary_lines[:3])[:400] if summary_lines else ""
 
-        email = email_match.group(0) if email_match else ""
-        phone = phone_match.group(0).strip() if phone_match else ""
+        experience = []
+        for line in sections.get("experience", []):
+            if BULLET_PREFIX.match(line) and experience:
+                experience[-1]["achievements"].append(strip_bullet(line))
+            else:
+                entry_text = strip_bullet(line)
+                experience.append({"role": entry_text, "company": "", "duration": "", "achievements": [], "challenge_areas": []})
+        for entry in experience:
+            years = YEAR_PATTERN.search(entry["role"])
+            entry["duration"] = years.group(0) if years else ""
 
-        # Scan for common technical competencies
-        common_skills = [
-            "Python", "SQL", "Excel", "Financial Modeling", "Data Analysis",
-            "Machine Learning", "Power BI", "Tableau", "AWS", "Git", "Docker",
-            "Java", "C++", "R", "Statistics", "Problem Solving"
-        ]
-        matched_skills = [s for s in common_skills if s.lower() in text.lower()]
-        if not matched_skills:
-            matched_skills = ["Financial Modeling", "Advanced Excel", "SQL", "Data Analytics", "Quantitative Analysis"]
+        projects = []
+        for line in sections.get("projects", []):
+            if BULLET_PREFIX.match(line) and projects:
+                projects[-1]["description"] = (projects[-1]["description"] + " " + strip_bullet(line)).strip()
+                projects[-1]["technologies"] = extract_skills(projects[-1]["title"] + " " + projects[-1]["description"], COMMON_SKILL_CATALOG)
+            else:
+                title = strip_bullet(line)
+                projects.append({"title": title, "technologies": extract_skills(title, COMMON_SKILL_CATALOG),
+                                 "description": "", "interview_challenge_points": []})
+
+        certifications = [strip_bullet(line) for line in sections.get("certifications", [])]
+        achievements = [strip_bullet(line) for line in sections.get("achievements", [])]
+
+        risk_areas = []
+        for line in lines:
+            # Anchored on a non-digit and bounded so a long digit run is scanned once, not per digit.
+            if re.search(r"(?<![\d.])\d{1,12}(?:\.\d{1,6})?\s{0,3}(%|x|percent|million|k\b|lakh|crore)", line, re.IGNORECASE):
+                risk_areas.append(f"Be ready to explain how this figure was measured: \"{strip_bullet(line)[:120]}\"")
+            if len(risk_areas) >= 3:
+                break
+        if not risk_areas:
+            risk_areas = ["No quantified achievements were detected; prepare concrete metrics for your key projects."]
 
         return {
             "candidate_name": candidate_name,
-            "contact_info": {
-                "email": email,
-                "phone": phone,
-                "linkedin": "",
-                "github": ""
-            },
-            "summary": "Analytically disciplined candidate with demonstrated capabilities across quantitative problem solving, technical modeling, and operational data pipelines.",
-            "education": [
-                {
-                    "degree": "Bachelor / Master Degree",
-                    "institution": "University / Business School",
-                    "year": "Recent",
-                    "grade_or_gpa": "First Class / High Distinction"
-                }
-            ],
-            "technical_skills": matched_skills,
-            "soft_skills": ["Structured Communication", "Critical Thinking", "Stakeholder Management", "Analytical Rigor"],
-            "projects": [
-                {
-                    "title": "Enterprise Analytical & Data Modeling Initiative",
-                    "technologies": matched_skills[:3],
-                    "description": "Formulated quantitative evaluation framework and automated reporting views to optimize operational decision throughput.",
-                    "interview_challenge_points": [
-                        "Walk through how you handled data reconciliation variances and missing inputs.",
-                        "What architectural or modeling trade-offs led to your specific solution design?"
-                    ]
-                }
-            ],
-            "work_experience": [
-                {
-                    "role": "Analyst / Associate Project Contributor",
-                    "company": "Enterprise Industry Practice",
-                    "duration": "1 - 3 Years",
-                    "achievements": [
-                        "Delivered comprehensive data-backed recommendations to cross-functional stakeholders.",
-                        "Streamlined monthly reporting latency by automating manual spreadsheet consolidations."
-                    ],
-                    "challenge_areas": [
-                        "Granular metrics validation and isolating individual vs. team contributions."
-                    ]
-                }
-            ],
-            "certifications": ["Financial Modeling & Valuation Analyst (FMVA) / Technical Certification"],
-            "achievements": ["Recognized for operational rigor and excellence in data integrity."],
-            "overall_interview_risk_areas": [
-                "Depth of technical probing on project architecture and data edge-case handling.",
-                "Empirical justification of quantified metrics and individual contribution boundaries."
-            ],
+            "contact_info": contact,
+            "summary": summary,
+            "education": education,
+            "technical_skills": skills,
+            "soft_skills": [],
+            "projects": projects,
+            "work_experience": experience,
+            "certifications": certifications,
+            "achievements": achievements,
+            "overall_interview_risk_areas": risk_areas,
             "is_failsafe": True,
-            "failsafe_reason": error_reason
+            "failsafe_reason": error_reason or "Offline extraction: only details present in the resume are shown."
         }

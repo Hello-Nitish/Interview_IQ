@@ -118,30 +118,54 @@ class DocumentParser:
 
     @classmethod
     def _extract_docx(cls, file_bytes: bytes) -> tuple:
-        """Extracts text, headings, and tables from DOCX bytes using python-docx."""
+        """
+        Extracts text, headings, and tables from DOCX bytes using python-docx.
+
+        Walks the body XML in document order, so a table appears where it sits in the file
+        (previously all tables were appended after every paragraph, which scrambled
+        table-based layouts). Merged cells are emitted once. Headers, footers and text
+        boxes are not read.
+        """
         import docx
+        from docx.oxml.ns import qn
+        from docx.table import Table
+        from docx.text.paragraph import Paragraph
+
         doc = docx.Document(io.BytesIO(file_bytes))
         parts = []
 
-        for p in doc.paragraphs:
-            val = p.text.strip()
-            if val:
+        for child in doc.element.body.iterchildren():
+            if child.tag == qn("w:p"):
+                p = Paragraph(child, doc)
+                val = p.text.strip()
+                if not val:
+                    continue
                 # Add markdown heading markers if paragraph has a heading style
-                if p.style and p.style.name.startswith("Heading 1"):
+                style_name = p.style.name if p.style is not None else ""
+                if style_name.startswith("Heading 1"):
                     parts.append(f"# {val}")
-                elif p.style and p.style.name.startswith("Heading 2"):
+                elif style_name.startswith("Heading 2"):
                     parts.append(f"## {val}")
-                elif p.style and p.style.name.startswith("Heading 3"):
+                elif style_name.startswith("Heading 3"):
                     parts.append(f"### {val}")
                 else:
                     parts.append(val)
-
-        # Extract table rows
-        for table in doc.tables:
-            for row in table.rows:
-                cells = [c.text.strip() for c in row.cells if c.text.strip()]
-                if cells:
-                    parts.append(" | ".join(cells))
+            elif child.tag == qn("w:tbl"):
+                table = Table(child, doc)
+                for row in table.rows:
+                    cells = []
+                    seen_cells = set()
+                    for cell in row.cells:
+                        # Merged cells repeat the same underlying element; emit each once.
+                        key = id(cell._tc)
+                        if key in seen_cells:
+                            continue
+                        seen_cells.add(key)
+                        text = cell.text.strip()
+                        if text:
+                            cells.append(text)
+                    if cells:
+                        parts.append(" | ".join(cells))
 
         combined = "\n\n".join(parts).strip()
         return combined, 1

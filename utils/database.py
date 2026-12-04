@@ -11,7 +11,8 @@ class DatabaseManager:
     Persists candidate profiles, assessment sessions, test attempts,
     and multi-round diagnostic reports for longitudinal tracking.
     """
-    DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'interviewiq.db')
+    # INTERVIEWIQ_DB_PATH lets the test suite redirect persistence away from the user's data.
+    DB_PATH = os.environ.get('INTERVIEWIQ_DB_PATH') or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'interviewiq.db')
     _initialized_paths: set = set()
 
     @classmethod
@@ -291,26 +292,37 @@ class DatabaseManager:
         return None
 
     @classmethod
-    def list_sessions(cls, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
-        """Lists sessions with metadata and latest scores."""
+    def list_sessions(cls, user_id: Optional[str] = None, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
+        """Lists sessions newest-first with the latest test score, one page at a time."""
         cls.init_db()
+        limit = max(1, min(int(limit), 200))
+        offset = max(0, int(offset))
         with cls.get_connection() as conn:
             cursor = conn.cursor()
-            if user_id:
-                cursor.execute("""
-                SELECT s.*, 
-                       (SELECT score FROM test_attempts WHERE session_id = s.session_id ORDER BY attempt_id DESC LIMIT 1) as latest_score,
-                       (SELECT percentage FROM test_attempts WHERE session_id = s.session_id ORDER BY attempt_id DESC LIMIT 1) as latest_percentage
-                FROM sessions s WHERE s.user_id = ? ORDER BY s.updated_at DESC
-                """, (user_id,))
-            else:
-                cursor.execute("""
-                SELECT s.*, 
-                       (SELECT score FROM test_attempts WHERE session_id = s.session_id ORDER BY attempt_id DESC LIMIT 1) as latest_score,
-                       (SELECT percentage FROM test_attempts WHERE session_id = s.session_id ORDER BY attempt_id DESC LIMIT 1) as latest_percentage
-                FROM sessions s ORDER BY s.updated_at DESC
-                """)
+            cursor.execute("""
+                WITH latest_attempt AS (
+                    SELECT session_id, score, percentage,
+                           ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY attempt_id DESC) AS rn
+                    FROM test_attempts
+                )
+                SELECT s.*, la.score AS latest_score, la.percentage AS latest_percentage
+                FROM sessions s
+                LEFT JOIN latest_attempt la ON la.session_id = s.session_id AND la.rn = 1
+                WHERE (? IS NULL OR s.user_id = ?)
+                ORDER BY s.updated_at DESC
+                LIMIT ? OFFSET ?
+            """, (user_id, user_id, limit, offset))
             return [dict(row) for row in cursor.fetchall()]
+
+    @classmethod
+    def count_sessions(cls, user_id: Optional[str] = None) -> int:
+        """Returns the total number of sessions (optionally for one user)."""
+        cls.init_db()
+        with cls.get_connection() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM sessions WHERE (? IS NULL OR user_id = ?)", (user_id, user_id)
+            ).fetchone()
+            return int(row[0]) if row else 0
 
     # --- Test Attempt Recording ---
 

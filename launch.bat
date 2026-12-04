@@ -16,9 +16,14 @@ if not exist "%PYTHON_EXE%" (
     set "PYTHON_EXE=python"
 )
 
-:: Ensure port 8000 is clean
-for /f "tokens=5" %%a in ('netstat -aon ^| findstr :8000 ^| findstr LISTENING 2^>nul') do (
-    taskkill /f /pid %%a >nul 2>&1
+:: Ensure port 8000 is free. Only a previous InterviewIQ sidecar is stopped; any other
+:: program holding the port is left alone and the launcher stops with a message.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\free_port.ps1" -Port 8000
+if errorlevel 2 (
+    echo.
+    echo Port 8000 is busy with another program. Launch cancelled.
+    pause
+    exit /b 1
 )
 
 :: 2. Launch Python DirectML Sidecar in the background

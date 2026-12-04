@@ -6,6 +6,7 @@ Python DirectML Sidecar, multi-agent pipeline, SQLite persistence,
 and document/audio inference engines.
 """
 
+import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
 import asyncio
 import base64
 import json

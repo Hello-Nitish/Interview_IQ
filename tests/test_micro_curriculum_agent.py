@@ -3,6 +3,7 @@ tests/test_micro_curriculum_agent.py
 Unit tests for Phase 25C: Dynamic 7-Day Personalized Micro-Curriculum & Resource Library.
 """
 
+import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
 import unittest
 from agents.micro_curriculum_agent import MicroCurriculumAgent
 from utils.curriculum_resources import CurriculumResourceLibrary

@@ -408,3 +408,50 @@ Return a JSON object with this exact structure:
             "is_failsafe": True,
             "failsafe_reason": error_reason
         }
+
+# Each bucket of the question bank, the category the UI filters by, and the field holding the question text.
+_BUCKET_CATEGORIES = (
+    ("resume_based_questions", "core_technical", "question"),
+    ("technical_questions", "core_technical", "question"),
+    ("conceptual_questions", "core_technical", "question"),
+    ("problem_solving_questions", "system_design", "scenario"),
+    ("behavioral_questions", "behavioral", "question"),
+)
+
+
+def _as_text(value) -> str:
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, (list, tuple)):
+        return "; ".join(str(v).strip() for v in value if str(v).strip())
+    return ""
+
+
+def flatten_question_bank(qb: dict) -> dict:
+    """Adds a flat `questions` list (what the Question Bank screen renders).
+
+    The bucketed lists are kept unchanged. Call this after company-intel enrichment,
+    because enrichment appends probes to the behavioral bucket.
+    """
+    if not isinstance(qb, dict):
+        return qb
+    flat = []
+    for bucket, category, text_key in _BUCKET_CATEGORIES:
+        for item in qb.get(bucket) or []:
+            if not isinstance(item, dict):
+                continue
+            text = _as_text(item.get(text_key)) or _as_text(item.get("question"))
+            if not text:
+                continue
+            flat.append({
+                "id": len(flat) + 1,
+                "question": text,
+                "category": category,
+                "bucket": bucket,
+                "topic": _as_text(item.get("topic_tag")),
+                "situation": _as_text(
+                    item.get("ideal_answer_framework") or item.get("guidance") or item.get("evaluation_criteria")
+                ),
+            })
+    qb["questions"] = flat
+    return qb

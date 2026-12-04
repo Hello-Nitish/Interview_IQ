@@ -3,6 +3,7 @@ Unit Tests for Desktop Architecture (Go + Wails v2 + React 18 + TS + Tailwind + 
 Validates configuration files, Go source structure, frontend component contracts, and launcher integrity.
 """
 
+import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
 import json
 import os
 import unittest

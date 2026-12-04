@@ -6,6 +6,7 @@ DirectML hardware acceleration, and SQLite persistence to the Wails Go runtime.
 
 import argparse
 import base64
+import json
 import logging
 import os
 import sys
@@ -365,8 +366,18 @@ async def list_sessions(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    sessions = DatabaseManager.list_sessions()
-    return JSONResponse({"sessions": sessions})
+    try:
+        limit = int(request.query_params.get("limit", 50))
+        offset = int(request.query_params.get("offset", 0))
+    except ValueError:
+        return JSONResponse({"error": "limit and offset must be integers"}, status_code=400)
+    sessions = DatabaseManager.list_sessions(limit=limit, offset=offset)
+    return JSONResponse({
+        "sessions": sessions,
+        "total": DatabaseManager.count_sessions(),
+        "limit": max(1, min(limit, 200)),
+        "offset": max(0, offset),
+    })
 
 
 async def load_session(request: Request) -> JSONResponse:
@@ -383,6 +394,10 @@ async def load_session(request: Request) -> JSONResponse:
     return JSONResponse({"error": "Session not found"}, status_code=404)
 
 
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024          # decoded document size cap
+MAX_REQUEST_BYTES = 16 * 1024 * 1024         # raw body cap (base64 adds ~33%)
+
+
 async def parse_document(request: Request) -> JSONResponse:
     """
     Extracts structured clean text from uploaded PDF, DOCX, TXT, or Markdown documents.
@@ -391,6 +406,10 @@ async def parse_document(request: Request) -> JSONResponse:
     auth_err = verify_bearer_auth(request)
     if auth_err:
         return auth_err
+
+    declared_length = request.headers.get("content-length", "")
+    if declared_length.isdigit() and int(declared_length) > MAX_REQUEST_BYTES:
+        return JSONResponse({"error": "Request body too large"}, status_code=413)
 
     content_type = request.headers.get("content-type", "")
     filename = "document.pdf"
@@ -424,6 +443,11 @@ async def parse_document(request: Request) -> JSONResponse:
 
     if not file_bytes:
         return JSONResponse({"error": "No file content detected"}, status_code=400)
+    if len(file_bytes) > MAX_UPLOAD_BYTES:
+        return JSONResponse(
+            {"error": f"File too large: limit is {MAX_UPLOAD_BYTES // (1024 * 1024)} MB"},
+            status_code=413,
+        )
 
     parsed = DocumentParser.extract_text_from_bytes(file_bytes, filename=filename)
     parsed["doc_type"] = doc_type
@@ -464,15 +488,37 @@ routes = [
 ]
 
 dist_path = os.path.join(project_root, "frontend", "dist")
+
+
+async def serve_index(request: Request) -> Response:
+    """
+    Serves the single-page UI. In token mode the bearer token is injected into the page so the
+    same-origin UI can authenticate its API calls; in dev mode nothing is injected.
+    """
+    index_path = os.path.join(dist_path, "index.html")
+    with open(index_path, "r", encoding="utf-8") as fh:
+        html = fh.read()
+    if EXPECTED_BEARER_TOKEN:
+        inject = f"<script>window.IQ_API_TOKEN = {json.dumps(EXPECTED_BEARER_TOKEN)};</script>"
+        html = html.replace("<head>", "<head>\n  " + inject, 1)
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
 if os.path.exists(dist_path):
+    routes.append(Route("/", serve_index, methods=["GET"]))
+    routes.append(Route("/index.html", serve_index, methods=["GET"]))
     routes.append(Mount("/", app=StaticFiles(directory=dist_path, html=True)))
+
+# Only the desktop shell and local browser tabs may call the sidecar. A wildcard
+# origin would let any website the user visits read saved candidate sessions.
+LOCAL_ORIGIN_REGEX = r"^(https?://(localhost|127\.0\.0\.1)(:\d+)?|wails://wails|http://wails\.localhost(:\d+)?)$"
 
 middleware = [
     Middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origin_regex=LOCAL_ORIGIN_REGEX,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
 ]
 

@@ -8,6 +8,7 @@ Covers:
 4. Memory & SQLite Handle Leaking Prevention
 """
 
+import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
 import asyncio
 import concurrent.futures
 import json

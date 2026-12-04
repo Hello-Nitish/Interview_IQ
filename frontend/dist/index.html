@@ -572,12 +572,12 @@
     <header class="h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20 gap-3">
       
       <!-- Left: Sidebar Toggle + Breadcrumbs -->
-      <div class="flex items-center gap-2.5 min-w-0">
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
         <button onclick="toggleSidebar()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition shrink-0" title="Toggle Sidebar (Ctrl+B)">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/></svg>
         </button>
-        <div class="flex items-center gap-1.5 text-xs text-slate-500 font-medium whitespace-nowrap">
-          <span class="text-slate-400">Placement</span>
+        <div class="flex items-center gap-1.5 text-xs text-slate-500 font-medium whitespace-nowrap min-w-0 overflow-hidden">
+          <span class="text-slate-400 shrink-0">Placement</span>
           <span class="text-slate-300">/</span>
           <span id="breadcrumbRole" class="text-slate-900 font-semibold truncate max-w-[150px] sm:max-w-[200px] lg:max-w-[280px]">Senior Systems Engineer</span>
         </div>
@@ -594,20 +594,20 @@
         </button>
 
         <!-- Instant 1-Click Demo Pipeline -->
-        <button onclick="runInstantDemoPipeline()" title="Run complete end-to-end evaluation pipeline with benchmark data" class="btn-action px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition whitespace-nowrap shrink-0">
+        <button onclick="runInstantDemoPipeline()" title="Load the sample candidate and job description, then run the real analysis pipeline" class="btn-action px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition whitespace-nowrap shrink-0">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
           <span>⚡ Instant Demo</span>
         </button>
 
         <!-- Hardware Engine Telemetry Chip -->
-        <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-slate-600 font-mono text-[11px] whitespace-nowrap shrink-0 cursor-help" title="DirectML Hardware Accelerator Status">
+        <div class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-slate-600 font-mono text-[11px] whitespace-nowrap shrink-0 cursor-help" title="DirectML Hardware Accelerator Status">
           <span id="topBarDmlDot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
           <span class="text-slate-400 font-sans">Engine:</span>
           <span id="topBarDmlDevice" class="font-semibold text-slate-700">Checking...</span>
         </div>
 
         <!-- LLM Active Model Chip -->
-        <div class="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-mono text-[11px] whitespace-nowrap shrink-0" title="Active Intelligence Model">
+        <div class="hidden 2xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-mono text-[11px] whitespace-nowrap shrink-0" title="Active Intelligence Model">
           <span class="text-blue-500 font-sans">AI:</span>
           <span id="topBarModel" class="font-semibold">gemini-2.5-flash</span>
         </div>
@@ -771,7 +771,6 @@
             <textarea id="jdInput" rows="11" class="w-full bg-white border border-slate-200 rounded-lg p-3 text-xs font-mono text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition resize-none flex-1 leading-relaxed" placeholder="Paste target Job Description including requirements, mandatory stack, and company details..."></textarea>
           </div>
 
-        </div>
 
         <!-- Action Control Bar -->
         <div class="ent-card p-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white">
@@ -839,30 +838,30 @@
           <div class="ent-card p-4 flex flex-col justify-between">
             <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono truncate">Candidate Profile</div>
             <div class="my-auto py-1">
-              <div id="fitCandidateName" class="text-base font-bold text-slate-900 truncate">Aarav Sharma</div>
-              <div id="fitCandidateRole" class="text-xs text-blue-600 font-medium truncate mt-0.5">Backend Engineer</div>
+              <div id="fitCandidateName" class="text-base font-bold text-slate-900 truncate">Candidate</div>
+              <div id="fitCandidateRole" class="text-xs text-blue-600 font-medium truncate mt-0.5">Awaiting analysis</div>
             </div>
-            <div class="text-[10px] text-slate-400 font-mono truncate">Profile Extracted</div>
+            <div class="text-[10px] text-slate-400 font-mono truncate">Awaiting analysis</div>
           </div>
 
           <!-- Card 3: Target Role -->
           <div class="ent-card p-4 flex flex-col justify-between">
             <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono truncate">Benchmark Role</div>
             <div class="my-auto py-1">
-              <div id="fitTargetRole" class="text-base font-bold text-slate-900 truncate">Senior Systems Engineer</div>
-              <div id="fitCompanyName" class="text-xs text-slate-600 truncate mt-0.5">GlobalTech Solutions</div>
+              <div id="fitTargetRole" class="text-base font-bold text-slate-900 truncate">Awaiting analysis</div>
+              <div id="fitCompanyName" class="text-xs text-slate-600 truncate mt-0.5">Awaiting analysis</div>
             </div>
-            <div class="text-[10px] text-slate-400 font-mono truncate">Job Spec Synced</div>
+            <div class="text-[10px] text-slate-400 font-mono truncate">Awaiting analysis</div>
           </div>
 
           <!-- Card 4: Culture Alignment -->
           <div class="ent-card p-4 flex flex-col justify-between">
             <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono truncate">Culture & Values Fit</div>
             <div class="my-auto py-1">
-              <div id="fitCultureScore" class="text-base font-bold text-emerald-700">88% Match</div>
-              <div id="fitCultureVerdict" class="text-xs text-slate-500 truncate mt-0.5">High Corporate Synergy</div>
+              <div id="fitCultureScore" class="text-base font-bold text-slate-700">Not scored</div>
+              <div id="fitCultureVerdict" class="text-xs text-slate-500 truncate mt-0.5">No culture score from analysis</div>
             </div>
-            <div class="text-[10px] text-slate-400 font-mono truncate">RAG Ingestion Active</div>
+            <div class="text-[10px] text-slate-400 font-mono truncate">Awaiting analysis</div>
           </div>
 
         </div>
@@ -922,7 +921,7 @@
         <div class="ent-card p-5 bg-gradient-to-r from-slate-50 to-white">
           <div class="flex items-center gap-2 mb-2">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-500 font-mono">Corporate Intelligence Context</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono">RAG Ingestion Active</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono">Awaiting analysis</span>
           </div>
           <h3 id="cultureCompanyTitle" class="text-sm font-bold text-slate-900">Leadership Principles & Cultural Archetype</h3>
           <p id="cultureCompanyNarrative" class="text-xs text-slate-600 mt-1 leading-relaxed">
@@ -1203,10 +1202,10 @@
             <div>
               <div class="flex justify-between text-xs mb-1">
                 <span class="font-medium text-slate-800">System Architecture & Concurrency</span>
-                <span class="font-mono font-bold text-blue-700">82%</span>
+                <span class="font-mono font-bold text-slate-500">--</span>
               </div>
               <div class="relative w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-blue-600 rounded-full" style="width: 82%"></div>
+                <div class="h-full bg-blue-600 rounded-full" style="width: 0%"></div>
                 <div class="absolute top-0 bottom-0 left-[75%] w-0.5 bg-indigo-500 z-10" title="L5 Target Benchmark"></div>
               </div>
             </div>
@@ -1215,10 +1214,10 @@
             <div>
               <div class="flex justify-between text-xs mb-1">
                 <span class="font-medium text-slate-800">Data Modeling & Persistence Performance</span>
-                <span class="font-mono font-bold text-emerald-600">88%</span>
+                <span class="font-mono font-bold text-slate-500">--</span>
               </div>
               <div class="relative w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-emerald-600 rounded-full" style="width: 88%"></div>
+                <div class="h-full bg-emerald-600 rounded-full" style="width: 0%"></div>
                 <div class="absolute top-0 bottom-0 left-[75%] w-0.5 bg-indigo-500 z-10"></div>
               </div>
             </div>
@@ -1227,10 +1226,10 @@
             <div>
               <div class="flex justify-between text-xs mb-1">
                 <span class="font-medium text-slate-800">API Contract Design & Resiliency</span>
-                <span class="font-mono font-bold text-blue-600">92%</span>
+                <span class="font-mono font-bold text-slate-500">--</span>
               </div>
               <div class="relative w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-blue-600 rounded-full" style="width: 92%"></div>
+                <div class="h-full bg-blue-600 rounded-full" style="width: 0%"></div>
                 <div class="absolute top-0 bottom-0 left-[75%] w-0.5 bg-indigo-500 z-10"></div>
               </div>
             </div>
@@ -1239,10 +1238,10 @@
             <div>
               <div class="flex justify-between text-xs mb-1">
                 <span class="font-medium text-slate-800">Behavioral STAR Delivery & Leadership</span>
-                <span class="font-mono font-bold text-amber-600">70%</span>
+                <span class="font-mono font-bold text-slate-500">--</span>
               </div>
               <div class="relative w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-amber-500 rounded-full" style="width: 70%"></div>
+                <div class="h-full bg-amber-500 rounded-full" style="width: 0%"></div>
                 <div class="absolute top-0 bottom-0 left-[75%] w-0.5 bg-indigo-500 z-10"></div>
               </div>
             </div>
@@ -1258,7 +1257,7 @@
             </div>
             <div class="flex items-center gap-1.5">
               <span class="text-xs font-semibold text-slate-500">Confidence:</span>
-              <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">High (Level 3)</span>
+              <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">Not yet recorded</span>
             </div>
           </div>
 
@@ -1415,6 +1414,22 @@
   <script>
     const API_BASE = (typeof window !== "undefined" && window.location.origin.startsWith("http")) ? window.location.origin : "http://127.0.0.1:8000";
 
+    // Escapes any value before it is placed into an innerHTML template. Candidate names, skills,
+    // questions and roles come from resumes/JDs (and LLM output), so they are untrusted.
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+    ));
+    // Only http(s) links may be rendered as href targets (blocks javascript: and data: URLs).
+    const safeUrl = (value) => (/^https?:\/\//i.test(String(value || "")) ? escapeHtml(value) : "#");
+
+    // Bearer token injected by the sidecar (token mode) or by the desktop shell. Empty in dev mode.
+    const IQ_TOKEN = (typeof window !== "undefined" && window.IQ_API_TOKEN) || "";
+    const apiFetch = (url, options = {}) => {
+      const headers = new Headers(options.headers || {});
+      if (IQ_TOKEN) headers.set("Authorization", `Bearer ${IQ_TOKEN}`);
+      return fetch(url, { ...options, headers });
+    };
+
     const appState = {
       apiKey: localStorage.getItem("interviewiq_api_key") || "",
       sessionId: `session_${Date.now()}`,
@@ -1499,7 +1514,7 @@
     });
 
     function checkHealth() {
-      fetch(`${API_BASE}/health`)
+      apiFetch(`${API_BASE}/health`)
         .then(r => r.json())
         .then(data => {
           if (data.status === "ok") {
@@ -1636,7 +1651,7 @@
         reader.onload = async (e) => {
           try {
             const dataUrl = e.target.result;
-            const res = await fetch(`${API_BASE}/api/parse/document`, {
+            const res = await apiFetch(`${API_BASE}/api/parse/document`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -1765,279 +1780,39 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
+    // Loading a preset sets the role context and clears every earlier result. It must never write
+    // analysis results (profile, fit, questions, exam answers, scores, curriculum): those come only
+    // from the sidecar pipeline, so each screen stays empty until a real run completes.
     function populateBenchmarkPreview(presetKey = "dist_sys") {
-      const p = ROLE_PRESETS[presetKey] || ROLE_PRESETS.dist_sys;
-      if (presetKey === "apm") {
-        appState.profile = {
-          name: "Priya Nair",
-          title: "Associate Product Manager (APM)",
-          email: "priya.nair@example.com",
-          experience_years: 3,
-          key_skills: ["PRD Authoring", "SQL", "Agile Scrum", "A/B Testing", "Mixpanel", "User Research", "Wireframing"],
-        };
-        appState.jdAnalysis = {
-          role_title: "Associate Product Manager",
-          company_name: "FinScale Technologies",
-          required_skills: ["SQL", "Quantitative Experimentation", "User Research", "Agile Scrum", "Product Analytics"],
-        };
-        appState.cultureFit = { culture_fit_score: 90, verdict: "High Customer Empathy & Analytical Rigor" };
-      } else if (presetKey === "ai_eng") {
-        appState.profile = {
-          name: "Vikram Patel",
-          title: "Senior AI / Machine Learning Engineer",
-          email: "vikram.patel@example.com",
-          experience_years: 4,
-          key_skills: ["Python", "PyTorch", "HuggingFace", "LangChain", "ONNX", "CUDA", "DirectML"],
-        };
-        appState.jdAnalysis = {
-          role_title: "Senior AI / Machine Learning Engineer",
-          company_name: "Nexus AI Labs",
-          required_skills: ["PyTorch", "Transformers", "LLM Inference", "ONNX / DirectML", "Python"],
-        };
-        appState.cultureFit = { culture_fit_score: 94, verdict: "Deep Scientific & Applied Systems Rigor" };
-      } else if (presetKey === "frontend") {
-        appState.profile = {
-          name: "Rohan Gupta",
-          title: "Staff Frontend & Design Technologist (L6)",
-          email: "rohan.gupta@example.com",
-          experience_years: 5,
-          key_skills: ["React 18", "TypeScript", "Tailwind CSS", "Next.js", "Design Systems", "Web Vitals"],
-        };
-        appState.jdAnalysis = {
-          role_title: "Staff Frontend Architect",
-          company_name: "Enterprise Cloud UX",
-          required_skills: ["TypeScript", "React", "Design Systems", "Accessibility (WCAG)", "Performance"],
-        };
-        appState.cultureFit = { culture_fit_score: 91, verdict: "Obsessive Craftsmanship & Interaction Polish" };
-      } else {
-        appState.profile = {
-          name: "Aarav Sharma",
-          title: "Senior Backend Engineer (L5)",
-          email: "aarav.sharma@example.com",
-          experience_years: 4,
-          key_skills: ["Go", "Python", "PostgreSQL", "Redis", "Docker", "Kubernetes", "gRPC", "Kafka", "AWS"],
-        };
-        appState.jdAnalysis = {
-          role_title: "Senior Systems Engineer (L5)",
-          company_name: "GlobalTech Solutions",
-          required_skills: ["Go", "PostgreSQL", "Redis", "Docker", "Kubernetes", "gRPC", "Distributed Systems", "Concurrency"],
-        };
-        appState.cultureFit = { culture_fit_score: 92, verdict: "High Corporate Synergy" };
-      }
+      clearAnalysisState();
+    }
 
-      if (!appState.fitReport) {
-        appState.fitReport = {
-          technical_match_pct: 88,
-          total_required_skills: 8,
-          matched_skills: [
-            { skill: "Go Concurrency & Goroutines", depth: "Expert", evidence: "Built 45k req/sec pipeline" },
-            { skill: "PostgreSQL Database Architecture", depth: "Advanced", evidence: "Optimized complex queries by 40%" },
-            { skill: "Redis Distributed In-Memory Caching", depth: "Advanced", evidence: "Implemented cache-aside pattern" },
-            { skill: "Docker & Containerization", depth: "Advanced", evidence: "Multi-stage builds in production" },
-            { skill: "Kubernetes Orchestration", depth: "Proficient", evidence: "Managed EKS deployments" },
-            { skill: "gRPC & Protocol Buffers", depth: "Advanced", evidence: "Sub-25ms microservice contracts" },
-            { skill: "Distributed Event Streaming (Kafka)", depth: "Advanced", evidence: "Event-driven high-throughput ingest" }
-          ],
-          adjacent_skills: [
-            { skill: "Python FastAPI", relevance: "High backend synergy" },
-            { skill: "AWS Cloud Infrastructure", relevance: "Direct cloud parity" }
-          ],
-          missing_skills: [
-            { skill: "eBPF Linux Kernel Tracing", importance: "Desired for deep observability" }
-          ],
-          foundational_skills: [
-            { skill: "Data Structures & Concurrency Primitives", strength: "Strong" },
-            { skill: "REST API Design Standards", strength: "Mastery" }
-          ]
-        };
-      }
-
-      if (!appState.questionBank) {
-        appState.questionBank = {
-          questions: [
-            {
-              category: "core_technical",
-              question: "Explain how Go's runtime scheduler (GMP model) handles blocking syscalls versus channel communication, and how you prevent goroutine leaks in high-throughput pipelines.",
-              situation: "In high-throughput microservices, unmonitored goroutines waiting on unbuffered channels cause heap leaks and latency spikes.",
-              task: "Architect an event processing engine that isolates worker goroutines and respects context cancellation.",
-              action: "Leveraged context.WithTimeout, worker pools with bounded channels, and runtime.NumGoroutine telemetry.",
-              result: "Sustained 45,000 req/sec with flat 42MB memory usage and zero leak occurrences over 90 days.",
-              model_answer: "The candidate should detail the Goroutine-Machine-Processor (GMP) work-stealing algorithm, explain network poller integration, and describe context cancellation patterns.",
-            },
-            {
-              category: "system_design",
-              question: "Design a globally distributed idempotency service for high-volume financial payments handling 100k writes/sec with p99 latency < 20ms under network partition conditions.",
-              situation: "Payment gateways often retry requests on timeout, risking double-debiting user accounts.",
-              task: "Ensure strict exactly-once execution semantics using distributed locking and transactional outbox.",
-              action: "Implemented Redis Redlock with Raft replication, short TTL leases, and PostgreSQL unique idempotency keys.",
-              result: "Zero duplicate transactions recorded across 12M monthly transactions with p99 latency of 14ms.",
-              model_answer: "Evaluates consensus trade-offs (CAP theorem), distributed lease management, and optimistic locking in database transactions.",
-            },
-            {
-              category: "behavioral",
-              question: "Describe a high-stakes production outage where your microservice experienced cascading database connection pool exhaustion. How did you triage, resolve, and prevent recurrence?",
-              situation: "During Black Friday surge, slow unindexed queries exhausted PostgreSQL max_connections, bringing down checkout.",
-              task: "Restore service availability within 15 minutes and establish permanent circuit-breaker safeguards.",
-              action: "Terminated idle connections, deployed PgBouncer connection pooling, and introduced client-side exponential backoff.",
-              result: "Outage mitigated in 11 minutes; subsequent peak loads absorbed with 35% headroom.",
-              model_answer: "Evaluates incident command, root-cause methodology (Five Whys), and blameless post-mortem execution.",
-            },
-            {
-              category: "live_coding",
-              question: "Implement a thread-safe in-memory cache with LRU eviction policy, TTL expiration, and atomic O(1) read/write operations in Go.",
-              situation: "Hot-key reads overwhelming database layer requiring low-latency in-process caching.",
-              task: "Build concurrent-safe LRU with sync.RWMutex, doubly-linked list, and hash map.",
-              action: "Decoupled mutex locks, implemented fine-grained sharding to reduce lock contention.",
-              result: "Sub-microsecond cache access with zero race conditions validated under Go test -race.",
-              model_answer: "Checks concurrency safety, data structure mastery, and lock contention avoidance.",
-            }
-          ]
-        };
-      }
-
-      if (!appState.onlineTest) {
-        const testQuestions = [];
-        for (let i = 0; i < 30; i++) {
-          testQuestions.push({
-            id: i + 1,
-            question: `[Q${i+1}] Which mechanism in distributed consensus protocols ensures state machine safety during network partitions?`,
-            topic: i < 10 ? "Distributed Concurrency" : i < 20 ? "Database Internals" : "Cloud Reliability",
-            options: [
-              "A) Two-Phase Commit with synchronous blocking locks",
-              "B) Quorum-based leader election with term monotonicity (Raft / Paxos)",
-              "C) Eventual consistency with Last-Write-Wins timestamps",
-              "D) Client-side read-repair without version vectors"
-            ],
-            correct_answer: "B",
-          });
-        }
-        appState.onlineTest = { questions: testQuestions };
-        for (let i = 0; i < 30; i++) {
-          if (i === 4 || i === 11 || i === 19 || i === 27) {
-            appState.userAnswers[i] = "A";
-          } else {
-            appState.userAnswers[i] = "B";
-          }
-        }
-        appState.flaggedQuestions = { 4: true, 19: true };
-      }
-
-      if (!appState.testResults) {
-        appState.testResults = {
-          score: 26,
-          total: 30,
-          percentage: 87,
-          passed: true,
-          benchmark_tier: "Senior L5 Ready (Top 12th Percentile)"
-        };
-      }
-
-      if (!appState.feedback) {
-        appState.feedback = {
-          composite_readiness: 87,
-          strongest_skill: "Distributed Systems & Go Concurrency",
-          weakest_skill: "eBPF Kernel Observability",
-          verdict: "Strong Hire — High-Velocity Execution Profile",
-          strengths: [
-            "Demonstrated deep mastery of Go concurrency primitives and memory safety",
-            "Strong understanding of relational database indexing and cache invalidation",
-            "Articulates quantifiable outcomes using structured STAR framework"
-          ],
-          gap_remediations: [
-            "Recommended 7-day drill on Linux kernel performance tracing with BCC / bpftrace",
-            "Deepen exposure to multi-region consensus failover drills"
-          ]
-        };
-      }
-
-      if (!appState.curriculum) {
-        appState.curriculum = {
-          daily_plan: [
-            {
-              day: 1,
-              duration_hours: 2,
-              theme: "Go Concurrency Deep-Dive & GMP Internals",
-              tasks: [
-                { description: "Analyze Go runtime source (runtime/proc.go) and implement custom worker pool", resource_title: "Go Scheduler Internals (Ardan Labs)", resource_url: "https://www.ardanlabs.com" },
-                { description: "Audit channel deadlock edge cases using go vet and test -race", resource_title: "Go Race Detector Guide", resource_url: "https://go.dev" }
-              ]
-            },
-            {
-              day: 2,
-              duration_hours: 2,
-              theme: "PostgreSQL Query Optimization & Connection Management",
-              tasks: [
-                { description: "Analyze EXPLAIN ANALYZE execution plans and B-Tree vs GIN index selection", resource_title: "Use The Index, Luke!", resource_url: "https://use-the-index-luke.com" },
-                { description: "Configure PgBouncer transaction pooling under simulated 5,000 connection spike", resource_title: "PgBouncer Architecture", resource_url: "https://www.pgbouncer.org" }
-              ]
-            },
-            {
-              day: 3,
-              duration_hours: 3,
-              theme: "Distributed Caching & Invalidation Patterns",
-              tasks: [
-                { description: "Implement Cache-Aside and Write-Through patterns with Redis cluster", resource_title: "Redis Distributed Caching Best Practices", resource_url: "https://redis.io" },
-                { description: "Mitigate cache stampede using probabilistic early expiration (XFetch algorithm)", resource_title: "VLDB Cache Stampede Paper", resource_url: "https://www.vldb.org" }
-              ]
-            },
-            {
-              day: 4,
-              duration_hours: 2.5,
-              theme: "gRPC Microservices & Protocol Buffers",
-              tasks: [
-                { description: "Define strict Protobuf schemas with field masking and backward compatibility", resource_title: "Google API Design Guide", resource_url: "https://cloud.google.com" },
-                { description: "Implement gRPC interceptors for distributed tracing with OpenTelemetry", resource_title: "OpenTelemetry Go Instrumentation", resource_url: "https://opentelemetry.io" }
-              ]
-            },
-            {
-              day: 5,
-              duration_hours: 2,
-              theme: "Distributed Consensus & Raft Replication",
-              tasks: [
-                { description: "Simulate network partitions in a 3-node Raft cluster", resource_title: "The Raft Consensus Algorithm", resource_url: "https://raft.github.io" },
-                { description: "Implement distributed idempotency key service with Redis leases", resource_title: "Stripe Idempotent API Design", resource_url: "https://stripe.com" }
-              ]
-            },
-            {
-              day: 6,
-              duration_hours: 3,
-              theme: "eBPF & Linux Kernel Observability (Target Remediation)",
-              tasks: [
-                { description: "Write custom bpftrace script to profile socket latency and TCP retransmits", resource_title: "Brendan Gregg BPF Performance Tools", resource_url: "https://www.brendangregg.com" },
-                { description: "Build Prometheus alerting rule for p99 latency SLA breach detection", resource_title: "Prometheus Alerting Best Practices", resource_url: "https://prometheus.io" }
-              ]
-            },
-            {
-              day: 7,
-              duration_hours: 2,
-              theme: "Full System Mock Bar-Raiser & Executive Synthesis",
-              tasks: [
-                { description: "Conduct 45-minute timed mock architecture defense on 100k req/sec system", resource_title: "System Design Primer", resource_url: "https://github.com/donnemartin/system-design-primer" },
-                { description: "Review and export 360° Candidate Placement Dossier PDF", resource_title: "InterviewIQ Dossier Exporter", resource_url: "#" }
-              ]
-            }
-          ]
-        };
-      }
-
+    function clearAnalysisState() {
+      appState.profile = null;
+      appState.jdAnalysis = null;
+      appState.cultureFit = null;
+      appState.fitReport = null;
+      appState.questionBank = null;
+      appState.onlineTest = null;
+      appState.userAnswers = {};
+      appState.flaggedQuestions = {};
+      appState.testResults = null;
+      appState.feedback = null;
+      appState.curriculum = null;
+      resetStepBadges();
       renderFitReport();
       renderQuestionBank();
       renderOnlineTest();
       renderDiagnostics();
       renderCurriculum();
+    }
 
-      const b1 = document.getElementById("badgeStep1");
-      const b2 = document.getElementById("badgeStep2");
-      const b3 = document.getElementById("badgeStep3");
-      const b4 = document.getElementById("badgeStep4");
-      const b5 = document.getElementById("badgeStep5");
-      const b6 = document.getElementById("badgeStep6");
-      if (b1) b1.textContent = "Done";
-      if (b2) b2.textContent = "88% Fit";
-      if (b3) b3.textContent = "30 Qs";
-      if (b4) b4.textContent = "26/30";
-      if (b5) b5.textContent = "87% Hire";
-      if (b6) b6.textContent = "100% Ready";
+    function resetStepBadges() {
+      const labels = { badgeStep1: "Active", badgeStep2: "--", badgeStep3: "--", badgeStep4: "--", badgeStep5: "--", badgeStep6: "--" };
+      Object.entries(labels).forEach(([id, text]) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      });
     }
 
     function toggleSidebar() {
@@ -2055,281 +1830,13 @@
     }
 
     // 1-Click Instant Demo Pipeline
+    // "Instant Demo": loads the built-in sample candidate and job description for the selected
+    // preset, then runs the real pipeline. It writes no scores, answers or verdicts of its own.
     async function runInstantDemoPipeline() {
-      showLoading("⚡ [1/5] Initializing Multi-Agent Swarm with DirectML...");
-      applyRoleBenchmark("dist_sys");
-
-      try {
-        const resume = document.getElementById("resumeInput").value;
-        const jd = document.getElementById("jdInput").value;
-
-        showLoading("⚡ [2/5] Synthesizing Strategic Fit & 4-Column Requirements Matrix...");
-        let onboardRes = null;
-        try {
-          onboardRes = await fetch(`${API_BASE}/api/pipeline/onboard`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ resume_text: resume, jd_text: jd, api_key: appState.apiKey }),
-          }).then(r => r.json());
-        } catch (e) {}
-
-        if (onboardRes && onboardRes.profile) {
-          appState.profile = onboardRes.profile;
-          appState.jdAnalysis = onboardRes.jd_analysis;
-          appState.cultureFit = onboardRes.culture_fit;
-          appState.sessionId = onboardRes.session_id || appState.sessionId;
-        } else {
-          appState.profile = {
-            name: "Aarav Sharma",
-            title: "Senior Backend Engineer (L5)",
-            email: "aarav.sharma@example.com",
-            experience_years: 4,
-            key_skills: ["Go", "Python", "PostgreSQL", "Redis", "Docker", "Kubernetes", "gRPC", "Kafka", "AWS"],
-          };
-          appState.jdAnalysis = {
-            role_title: "Senior Systems Engineer (L5)",
-            company_name: "GlobalTech Solutions",
-            required_skills: ["Go", "PostgreSQL", "Redis", "Docker", "Kubernetes", "gRPC", "Distributed Systems", "Concurrency"],
-          };
-          appState.cultureFit = { culture_fit_score: 92, verdict: "High Corporate Synergy" };
-        }
-
-        let fitRes = null;
-        try {
-          fitRes = await fetch(`${API_BASE}/api/pipeline/fit-analysis`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ profile: appState.profile, jd_analysis: appState.jdAnalysis }),
-          }).then(r => r.json());
-        } catch (e) {}
-
-        if (fitRes && fitRes.fit_report) {
-          appState.fitReport = fitRes.fit_report;
-        } else {
-          appState.fitReport = {
-            technical_match_pct: 88,
-            total_required_skills: 8,
-            matched_skills: [
-              { skill: "Go Concurrency & Goroutines", depth: "Expert", evidence: "Built 45k req/sec pipeline" },
-              { skill: "PostgreSQL Database Architecture", depth: "Advanced", evidence: "Optimized complex queries by 40%" },
-              { skill: "Redis Distributed In-Memory Caching", depth: "Advanced", evidence: "Implemented cache-aside pattern" },
-              { skill: "Docker & Containerization", depth: "Advanced", evidence: "Multi-stage builds in production" },
-              { skill: "Kubernetes Orchestration", depth: "Proficient", evidence: "Managed EKS deployments" },
-              { skill: "gRPC & Protocol Buffers", depth: "Advanced", evidence: "Sub-25ms microservice contracts" },
-              { skill: "Distributed Event Streaming (Kafka)", depth: "Advanced", evidence: "Event-driven high-throughput ingest" }
-            ],
-            adjacent_skills: [
-              { skill: "Python FastAPI", relevance: "High backend synergy" },
-              { skill: "AWS Cloud Infrastructure", relevance: "Direct cloud parity" }
-            ],
-            missing_skills: [
-              { skill: "eBPF Linux Kernel Tracing", importance: "Desired for deep observability" }
-            ],
-            foundational_skills: [
-              { skill: "Data Structures & Concurrency Primitives", strength: "Strong" },
-              { skill: "REST API Design Standards", strength: "Mastery" }
-            ]
-          };
-        }
-
-        showLoading("⚡ [3/5] Generating 30 Probes with STAR Rubric Models...");
-        let qbRes = null;
-        try {
-          qbRes = await fetch(`${API_BASE}/api/pipeline/question-bank`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ jd_analysis: appState.jdAnalysis, profile: appState.profile, fit_report: appState.fitReport }),
-          }).then(r => r.json());
-        } catch (e) {}
-
-        if (qbRes && qbRes.question_bank && qbRes.question_bank.questions) {
-          appState.questionBank = qbRes.question_bank;
-        } else {
-          appState.questionBank = {
-            questions: [
-              {
-                category: "core_technical",
-                question: "Explain how Go's runtime scheduler (GMP model) handles blocking syscalls versus channel communication, and how you prevent goroutine leaks in high-throughput pipelines.",
-                situation: "In high-throughput microservices, unmonitored goroutines waiting on unbuffered channels cause heap leaks and latency spikes.",
-                task: "Architect an event processing engine that isolates worker goroutines and respects context cancellation.",
-                action: "Leveraged context.WithTimeout, worker pools with bounded channels, and runtime.NumGoroutine telemetry.",
-                result: "Sustained 45,000 req/sec with flat 42MB memory usage and zero leak occurrences over 90 days.",
-                model_answer: "The candidate should detail the Goroutine-Machine-Processor (GMP) work-stealing algorithm, explain network poller integration, and describe context cancellation patterns.",
-              },
-              {
-                category: "system_design",
-                question: "Design a globally distributed idempotency service for high-volume financial payments handling 100k writes/sec with p99 latency < 20ms under network partition conditions.",
-                situation: "Payment gateways often retry requests on timeout, risking double-debiting user accounts.",
-                task: "Ensure strict exactly-once execution semantics using distributed locking and transactional outbox.",
-                action: "Implemented Redis Redlock with Raft replication, short TTL leases, and PostgreSQL unique idempotency keys.",
-                result: "Zero duplicate transactions recorded across 12M monthly transactions with p99 latency of 14ms.",
-                model_answer: "Evaluates consensus trade-offs (CAP theorem), distributed lease management, and optimistic locking in database transactions.",
-              },
-              {
-                category: "behavioral",
-                question: "Describe a high-stakes production outage where your microservice experienced cascading database connection pool exhaustion. How did you triage, resolve, and prevent recurrence?",
-                situation: "During Black Friday surge, slow unindexed queries exhausted PostgreSQL max_connections, bringing down checkout.",
-                task: "Restore service availability within 15 minutes and establish permanent circuit-breaker safeguards.",
-                action: "Terminated idle connections, deployed PgBouncer connection pooling, and introduced client-side exponential backoff.",
-                result: "Outage mitigated in 11 minutes; subsequent peak loads absorbed with 35% headroom.",
-                model_answer: "Evaluates incident command, root-cause methodology (Five Whys), and blameless post-mortem execution.",
-              },
-              {
-                category: "live_coding",
-                question: "Implement a thread-safe in-memory cache with LRU eviction policy, TTL expiration, and atomic O(1) read/write operations in Go.",
-                situation: "Hot-key reads overwhelming database layer requiring low-latency in-process caching.",
-                task: "Build concurrent-safe LRU with sync.RWMutex, doubly-linked list, and hash map.",
-                action: "Decoupled mutex locks, implemented fine-grained sharding to reduce lock contention.",
-                result: "Sub-microsecond cache access with zero race conditions validated under Go test -race.",
-                model_answer: "Checks concurrency safety, data structure mastery, and lock contention avoidance.",
-              }
-            ]
-          };
-        }
-
-        showLoading("⚡ [4/5] Populating 30-MCQ Exam Grid Palette & Simulating Responses...");
-        const testQuestions = [];
-        for (let i = 0; i < 30; i++) {
-          testQuestions.push({
-            id: i + 1,
-            question: `[Q${i+1}] Which mechanism in distributed consensus protocols ensures state machine safety during network partitions?`,
-            topic: i < 10 ? "Distributed Concurrency" : i < 20 ? "Database Internals" : "Cloud Reliability",
-            options: [
-              "A) Two-Phase Commit with synchronous blocking locks",
-              "B) Quorum-based leader election with term monotonicity (Raft / Paxos)",
-              "C) Eventual consistency with Last-Write-Wins timestamps",
-              "D) Client-side read-repair without version vectors"
-            ],
-            correct_answer: "B",
-          });
-        }
-        appState.onlineTest = { questions: testQuestions };
-
-        // Pre-fill 26 answers, 2 flagged
-        appState.userAnswers = {};
-        for (let i = 0; i < 30; i++) {
-          if (i === 4 || i === 11 || i === 19 || i === 27) {
-            appState.userAnswers[i] = "A"; // 4 wrong
-          } else {
-            appState.userAnswers[i] = "B"; // 26 correct
-          }
-        }
-        appState.flaggedQuestions = { 4: true, 19: true };
-
-        showLoading("⚡ [5/5] Scoring Assessment & Generating 7-Day Sprint Action Plan...");
-        appState.testResults = {
-          score: 26,
-          total: 30,
-          percentage: 87,
-          passed: true,
-          benchmark_tier: "Senior L5 Ready (Top 12th Percentile)"
-        };
-
-        appState.feedback = {
-          composite_readiness: 87,
-          strongest_skill: "Distributed Systems & Go Concurrency",
-          weakest_skill: "eBPF Kernel Observability",
-          verdict: "Strong Hire — High-Velocity Execution Profile",
-          strengths: [
-            "Demonstrated deep mastery of Go concurrency primitives and memory safety",
-            "Strong understanding of relational database indexing and cache invalidation",
-            "Articulates quantifiable outcomes using structured STAR framework"
-          ],
-          gap_remediations: [
-            "Recommended 7-day drill on Linux kernel performance tracing with BCC / bpftrace",
-            "Deepen exposure to multi-region consensus failover drills"
-          ]
-        };
-
-        appState.curriculum = {
-          daily_plan: [
-            {
-              day: 1,
-              duration_hours: 2,
-              theme: "Go Concurrency Deep-Dive & GMP Internals",
-              tasks: [
-                { description: "Analyze Go runtime source (runtime/proc.go) and implement custom worker pool", resource_title: "Go Scheduler Internals (Ardan Labs)", resource_url: "https://www.ardanlabs.com" },
-                { description: "Audit channel deadlock edge cases using go vet and test -race", resource_title: "Go Race Detector Guide", resource_url: "https://go.dev" }
-              ]
-            },
-            {
-              day: 2,
-              duration_hours: 2,
-              theme: "PostgreSQL Query Optimization & Connection Management",
-              tasks: [
-                { description: "Analyze EXPLAIN ANALYZE execution plans and B-Tree vs GIN index selection", resource_title: "Use The Index, Luke!", resource_url: "https://use-the-index-luke.com" },
-                { description: "Configure PgBouncer transaction pooling under simulated 5,000 connection spike", resource_title: "PgBouncer Architecture", resource_url: "https://www.pgbouncer.org" }
-              ]
-            },
-            {
-              day: 3,
-              duration_hours: 3,
-              theme: "Distributed Caching & Invalidation Patterns",
-              tasks: [
-                { description: "Implement Cache-Aside and Write-Through patterns with Redis cluster", resource_title: "Redis Distributed Caching Best Practices", resource_url: "https://redis.io" },
-                { description: "Mitigate cache stampede using probabilistic early expiration (XFetch algorithm)", resource_title: "VLDB Cache Stampede Paper", resource_url: "https://www.vldb.org" }
-              ]
-            },
-            {
-              day: 4,
-              duration_hours: 2.5,
-              theme: "gRPC Microservices & Protocol Buffers",
-              tasks: [
-                { description: "Define strict Protobuf schemas with field masking and backward compatibility", resource_title: "Google API Design Guide", resource_url: "https://cloud.google.com" },
-                { description: "Implement gRPC interceptors for distributed tracing with OpenTelemetry", resource_title: "OpenTelemetry Go Instrumentation", resource_url: "https://opentelemetry.io" }
-              ]
-            },
-            {
-              day: 5,
-              duration_hours: 2,
-              theme: "Distributed Consensus & Raft Replication",
-              tasks: [
-                { description: "Simulate network partitions in a 3-node Raft cluster", resource_title: "The Raft Consensus Algorithm", resource_url: "https://raft.github.io" },
-                { description: "Implement distributed idempotency key service with Redis leases", resource_title: "Stripe Idempotent API Design", resource_url: "https://stripe.com" }
-              ]
-            },
-            {
-              day: 6,
-              duration_hours: 3,
-              theme: "eBPF & Linux Kernel Observability (Target Remediation)",
-              tasks: [
-                { description: "Write custom bpftrace script to profile socket latency and TCP retransmits", resource_title: "Brendan Gregg BPF Performance Tools", resource_url: "https://www.brendangregg.com" },
-                { description: "Build Prometheus alerting rule for p99 latency SLA breach detection", resource_title: "Prometheus Alerting Best Practices", resource_url: "https://prometheus.io" }
-              ]
-            },
-            {
-              day: 7,
-              duration_hours: 2,
-              theme: "Full System Mock Bar-Raiser & Executive Synthesis",
-              tasks: [
-                { description: "Conduct 45-minute timed mock architecture defense on 100k req/sec system", resource_title: "System Design Primer", resource_url: "https://github.com/donnemartin/system-design-primer" },
-                { description: "Review and export 360° Candidate Placement Dossier PDF", resource_title: "InterviewIQ Dossier Exporter", resource_url: "#" }
-              ]
-            }
-          ]
-        };
-
-        renderFitReport();
-        renderQuestionBank();
-        renderOnlineTest();
-        renderDiagnostics();
-        renderCurriculum();
-
-        document.getElementById("badgeStep1").textContent = "Done";
-        document.getElementById("badgeStep2").textContent = "88% Fit";
-        document.getElementById("badgeStep3").textContent = "30 Qs";
-        document.getElementById("badgeStep4").textContent = "26/30";
-        document.getElementById("badgeStep5").textContent = "87% Hire";
-        document.getElementById("badgeStep6").textContent = "100% Ready";
-
-        hideLoading();
-        switchStep(2);
-        showToast("⚡ 1-Click Instant Demo Pipeline Active! Steps 1 to 6 Loaded.", "success");
-        loadPastSessionsList();
-      } catch (err) {
-        hideLoading();
-        showToast("Instant demo error: " + err.message, "danger");
-      }
+      const select = document.getElementById("roleBenchmarkSelect");
+      const presetKey = select && select.value && select.value !== "custom" ? select.value : "dist_sys";
+      applyRoleBenchmark(presetKey);
+      await runFullPipeline();
     }
 
     // Fast Track
@@ -2343,7 +1850,7 @@
 
       showLoading("Ingesting Resume & Analyzing Job Description requirements...");
       try {
-        const onboardRes = await fetch(`${API_BASE}/api/pipeline/onboard`, {
+        const onboardRes = await apiFetch(`${API_BASE}/api/pipeline/onboard`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ resume_text: resume, jd_text: jd, api_key: appState.apiKey }),
@@ -2355,7 +1862,7 @@
         appState.sessionId = onboardRes.session_id || appState.sessionId;
 
         showLoading("Evaluating Strategic Role Fit & Generating 4-Column Matrix...");
-        const fitRes = await fetch(`${API_BASE}/api/pipeline/fit-analysis`, {
+        const fitRes = await apiFetch(`${API_BASE}/api/pipeline/fit-analysis`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ profile: appState.profile, jd_analysis: appState.jdAnalysis }),
@@ -2363,7 +1870,7 @@
         appState.fitReport = fitRes.fit_report;
 
         showLoading("Synthesizing 100% Checklist-Covered Question Bank...");
-        const qbRes = await fetch(`${API_BASE}/api/pipeline/question-bank`, {
+        const qbRes = await apiFetch(`${API_BASE}/api/pipeline/question-bank`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ jd_analysis: appState.jdAnalysis, profile: appState.profile, fit_report: appState.fitReport }),
@@ -2375,7 +1882,7 @@
         hideLoading();
         switchStep(2);
         document.getElementById("badgeStep1").textContent = "Done";
-        document.getElementById("badgeStep2").textContent = `${appState.fitReport?.technical_match_pct || 85}%`;
+        document.getElementById("badgeStep2").textContent = `${appState.fitReport?.technical_match_pct ?? 0}%`;
         document.getElementById("badgeStep3").textContent = `${appState.questionBank?.questions?.length || 0} Qs`;
         showToast("Fast Track Analysis Complete", "success");
         loadPastSessionsList();
@@ -2399,12 +1906,16 @@
         await runFastTrack();
 
         showLoading("Generating 30-MCQ Timed Examination...");
-        const testRes = await fetch(`${API_BASE}/api/pipeline/online-test`, {
+        const testRes = await apiFetch(`${API_BASE}/api/pipeline/online-test`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ question_bank: appState.questionBank, jd_analysis: appState.jdAnalysis }),
         }).then(r => r.json());
+        // A new exam starts clean: answers and results from an earlier run must not carry over.
         appState.onlineTest = testRes.online_test;
+        appState.userAnswers = {};
+        appState.flaggedQuestions = {};
+        appState.testResults = null;
         renderOnlineTest();
 
         hideLoading();
@@ -2417,24 +1928,41 @@
     }
 
     // Render Fit Report
+    // Header cards show real values or a placeholder. They never show a made-up score.
+    function renderFitHeaderCards() {
+      const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+      setText("fitCandidateName", appState.profile?.candidate_name || "Candidate");
+      setText("fitCandidateRole", appState.profile ? "From uploaded resume" : "Awaiting analysis");
+      setText("fitTargetRole", appState.jdAnalysis?.role_title || "Awaiting analysis");
+      setText("fitCompanyName", appState.jdAnalysis?.company_name || "Awaiting analysis");
+      const culture = appState.cultureFit;
+      if (culture && typeof culture.culture_fit_score === "number") {
+        setText("fitCultureScore", `${culture.culture_fit_score}% Match`);
+        setText("fitCultureVerdict", culture.verdict || "High Alignment");
+      } else {
+        setText("fitCultureScore", "Not scored");
+        setText("fitCultureVerdict", "No culture score from analysis");
+      }
+    }
+
     function renderFitReport() {
+      renderFitHeaderCards();
       const fit = appState.fitReport;
       if (!fit) return;
 
-      const techScore = fit.technical_match_pct || 85;
+      // The API returns requirements_matrix (status per requirement), not separate skill lists.
+      const matrix = Array.isArray(fit.requirements_matrix) ? fit.requirements_matrix : [];
+      const mandatory = matrix.filter(r => r.category === "Mandatory");
+      const matchedMandatory = mandatory.filter(r => r.status === "Matched");
+      const matched = matrix.filter(r => r.status === "Matched");
+      const missingMandatory = mandatory.filter(r => r.status !== "Matched");
+      const missingPreferred = matrix.filter(r => r.category !== "Mandatory" && r.status !== "Matched");
+
+      const techScore = Number.isFinite(fit.technical_match_pct) ? fit.technical_match_pct : 0;
       document.getElementById("techMatchPct").textContent = `${techScore}%`;
       document.getElementById("techMatchRing").style.setProperty("--value", techScore);
-      document.getElementById("techMatchScore").textContent = `${fit.matched_skills?.length || 0} / ${fit.total_required_skills || 0} Skills`;
+      document.getElementById("techMatchScore").textContent = `${matchedMandatory.length} / ${mandatory.length} Mandatory Skills`;
 
-      document.getElementById("fitCandidateName").textContent = appState.profile?.name || "Aarav Sharma";
-      document.getElementById("fitCandidateRole").textContent = appState.profile?.title || "Backend Engineer";
-      document.getElementById("fitTargetRole").textContent = appState.jdAnalysis?.role_title || "Target Role";
-      document.getElementById("fitCompanyName").textContent = appState.jdAnalysis?.company_name || "Enterprise Partner";
-
-      if (appState.cultureFit && appState.cultureFit.culture_fit_score) {
-        document.getElementById("fitCultureScore").textContent = `${appState.cultureFit.culture_fit_score}% Match`;
-        document.getElementById("fitCultureVerdict").textContent = appState.cultureFit.verdict || "High Alignment";
-      }
 
       const renderTags = (items, listEl, countEl, pillBg, emptyLabel) => {
         listEl.innerHTML = "";
@@ -2444,7 +1972,7 @@
           listEl.innerHTML = `
             <div class="h-28 flex flex-col items-center justify-center text-center p-3 text-slate-400">
               <svg class="w-5 h-5 text-slate-300 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-              <span class="text-xs font-medium text-slate-500">${emptyLabel || 'No competencies detected'}</span>
+              <span class="text-xs font-medium text-slate-500">${escapeHtml(emptyLabel || 'No competencies detected')}</span>
               <span class="text-[10px] text-slate-400 mt-0.5">Run pipeline or instant demo</span>
             </div>`;
           return;
@@ -2458,19 +1986,20 @@
 
           div.innerHTML = `
             <div class="flex items-start justify-between gap-1.5">
-              <span class="font-semibold text-slate-800 leading-snug break-words flex-1">${skillName}</span>
-              ${badge ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 text-slate-600 shrink-0">${badge}</span>` : ""}
+              <span class="font-semibold text-slate-800 leading-snug break-words flex-1">${escapeHtml(skillName)}</span>
+              ${badge ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200 text-slate-600 shrink-0">${escapeHtml(badge)}</span>` : ""}
             </div>
-            ${evidence ? `<div class="text-[11px] text-slate-500 leading-tight pt-0.5">${evidence}</div>` : ""}
+            ${evidence ? `<div class="text-[11px] text-slate-500 leading-tight pt-0.5">${escapeHtml(evidence)}</div>` : ""}
           `;
           listEl.appendChild(div);
         });
       };
 
-      renderTags(fit.matched_skills, document.getElementById("listDirectMatch"), document.getElementById("countDirectMatch"), "text-emerald-800", "No direct matches yet");
-      renderTags(fit.adjacent_skills, document.getElementById("listAdjacent"), document.getElementById("countAdjacent"), "text-blue-800", "No adjacent skills yet");
-      renderTags(fit.missing_skills, document.getElementById("listMissing"), document.getElementById("countMissing"), "text-rose-800", "Zero critical gaps");
-      renderTags(fit.foundational_skills, document.getElementById("listFoundational"), document.getElementById("countFoundational"), "text-amber-800", "No foundational skills");
+      renderTags(matched, document.getElementById("listDirectMatch"), document.getElementById("countDirectMatch"), "text-emerald-800", "No direct matches yet");
+      // The API does not separate adjacent skills; keep the panel empty rather than guess.
+      renderTags([], document.getElementById("listAdjacent"), document.getElementById("countAdjacent"), "text-blue-800", "Not produced by analysis");
+      renderTags(missingMandatory, document.getElementById("listMissing"), document.getElementById("countMissing"), "text-rose-800", "Zero critical gaps");
+      renderTags(missingPreferred, document.getElementById("listFoundational"), document.getElementById("countFoundational"), "text-amber-800", "All preferred skills evidenced");
     }
 
     // Render Question Bank with STAR Framework Tabs
@@ -2499,7 +2028,7 @@
         card.innerHTML = `
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wider">${cat}</span>
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wider">${escapeHtml(cat)}</span>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded border ${diffCls}">${diffPips}</span>
               <span class="text-[10px] text-slate-400 font-mono flex items-center gap-1">
                 <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -2514,7 +2043,7 @@
             </div>
           </div>
 
-          <div class="text-sm font-semibold text-slate-900 leading-snug">${q.question}</div>
+          <div class="text-sm font-semibold text-slate-900 leading-snug">${escapeHtml(q.question)}</div>
 
           <!-- Tabbed STAR Framework Accordion -->
           <details class="text-xs text-slate-600 pt-1" open>
@@ -2533,7 +2062,7 @@
 
               <!-- STAR Model Content -->
               <div id="starContent_${idx}" class="text-xs text-slate-800 font-sans leading-relaxed bg-white p-3 rounded border border-slate-200 shadow-2xs">
-                ${q.situation || q.model_answer || 'Candidate should articulate system context, architectural constraints, key trade-offs evaluated, and measurable performance results achieved.'}
+                ${escapeHtml(q.situation || q.model_answer || 'Candidate should articulate system context, architectural constraints, key trade-offs evaluated, and measurable performance results achieved.')}
               </div>
               
               <!-- Follow-up Probing Questions -->
@@ -2643,28 +2172,31 @@
       const q = test.questions[appState.currentMcqIndex];
       const idx = appState.currentMcqIndex;
       const container = document.getElementById("activeMcqCard");
+      // The API returns options as an object keyed by letter ({A: "...", B: "..."}); older demo data used an array.
+      const options = Array.isArray(q.options)
+        ? q.options.map((text, i) => ({ letter: String.fromCharCode(65 + i), text }))
+        : Object.keys(q.options || {}).sort().map(letter => ({ letter, text: q.options[letter] }));
 
       container.innerHTML = `
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
           <div class="flex items-center gap-2">
             <span class="text-xs font-mono font-bold text-blue-700">Question ${idx + 1} of 30</span>
-            <span class="text-[10px] text-slate-500 font-mono px-2 py-0.5 rounded bg-slate-100">${q.topic || 'General'}</span>
+            <span class="text-[10px] text-slate-500 font-mono px-2 py-0.5 rounded bg-slate-100">${escapeHtml(q.topic || 'General')}</span>
           </div>
           ${appState.flaggedQuestions[idx] ? '<span class="text-xs font-mono font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded border border-amber-200 flex items-center gap-1">🚩 Flagged for Review</span>' : ''}
         </div>
 
-        <p class="text-sm font-semibold text-slate-900 leading-relaxed pt-1">${q.question}</p>
+        <p class="text-sm font-semibold text-slate-900 leading-relaxed pt-1">${escapeHtml(q.question)}</p>
 
         <div class="space-y-2.5 pt-2">
-          ${(q.options || []).map((opt, oIdx) => {
-            const letter = String.fromCharCode(65 + oIdx);
+          ${options.map(({ letter, text }) => {
             const isSelected = appState.userAnswers[idx] === letter;
-            const cleanOpt = (opt || "").replace(/^[A-D]\)\s*/i, "");
+            const cleanOpt = (text || "").replace(/^[A-D]\)\s*/i, "");
             return `
               <button type="button" onclick="selectAnswer(${idx}, '${letter}')" class="mcq-option-btn w-full text-left p-3 rounded-lg border transition flex items-center justify-between gap-3 ${isSelected ? 'border-blue-600 bg-blue-50/70 text-blue-900 shadow-xs ring-1 ring-blue-600' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:border-slate-300'}">
                 <span class="flex items-center gap-3 min-w-0 flex-1">
                   <span class="w-6 h-6 rounded-full flex items-center justify-center font-mono font-bold text-xs border shrink-0 ${isSelected ? 'bg-blue-600 text-white border-blue-600 shadow-2xs' : 'bg-slate-100 text-slate-600 border-slate-200'}">${letter}</span>
-                  <span class="text-xs font-medium leading-normal">${cleanOpt}</span>
+                  <span class="text-xs font-medium leading-normal">${escapeHtml(cleanOpt)}</span>
                 </span>
                 <span class="text-[10px] font-mono text-slate-400 shrink-0 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">Key [${letter}]</span>
               </button>
@@ -2740,6 +2272,19 @@
       renderExamGridPalette();
     }
 
+    // The scorer matches answers by question_id (1-based). The exam UI stores answers by
+    // array index (0-based), so convert here, at the single point where answers leave the page.
+    function buildScorePayload() {
+      const questions = appState.onlineTest?.questions || [];
+      const userAnswers = {};
+      questions.forEach((q, i) => {
+        if (appState.userAnswers[i] !== undefined) {
+          userAnswers[q.question_id ?? i + 1] = appState.userAnswers[i];
+        }
+      });
+      return { test_questions: questions, user_answers: userAnswers };
+    }
+
     function updateAnsweredRatio() {
       const answered = Object.keys(appState.userAnswers).length;
       const flagged = Object.keys(appState.flaggedQuestions).filter(k => appState.flaggedQuestions[k]).length;
@@ -2775,30 +2320,27 @@
       showLoading("Scoring Examination & Synthesizing Unified Diagnostics...");
 
       try {
-        const scoreRes = await fetch(`${API_BASE}/api/pipeline/score-test`, {
+        const scoreRes = await apiFetch(`${API_BASE}/api/pipeline/score-test`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            test_questions: appState.onlineTest?.questions || [],
-            user_answers: appState.userAnswers,
-          }),
+          body: JSON.stringify(buildScorePayload()),
         }).then(r => r.json());
         appState.testResults = scoreRes.test_results;
 
         showLoading("Calculating Composite Readiness...");
-        const fbRes = await fetch(`${API_BASE}/api/pipeline/feedback`, {
+        const fbRes = await apiFetch(`${API_BASE}/api/pipeline/feedback`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             fit_report: appState.fitReport,
             test_results: appState.testResults,
-            candidate_name: appState.profile?.name || "Aarav Sharma",
+            candidate_name: appState.profile?.candidate_name || "Candidate",
           }),
         }).then(r => r.json());
         appState.feedback = fbRes.feedback;
 
         showLoading("Generating Hyper-Personalized 7-Day Sprint...");
-        const currRes = await fetch(`${API_BASE}/api/pipeline/curriculum`, {
+        const currRes = await apiFetch(`${API_BASE}/api/pipeline/curriculum`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -2813,7 +2355,7 @@
         hideLoading();
         switchStep(5);
         document.getElementById("badgeStep4").textContent = `${appState.testResults?.score || 0}/30`;
-        document.getElementById("badgeStep5").textContent = `${Math.round((0.45 * (appState.fitReport?.technical_match_pct || 80)) + (0.55 * (appState.testResults?.percentage || 75)))}%`;
+        document.getElementById("badgeStep5").textContent = `${Math.round((0.45 * (appState.fitReport?.technical_match_pct ?? 0)) + (0.55 * (appState.testResults?.percentage ?? 0)))}%`;
         showToast("Assessment Scored & Diagnostics Generated", "success");
       } catch (err) {
         hideLoading();
@@ -2827,8 +2369,20 @@
       const test = appState.testResults;
       const fit = appState.fitReport;
 
-      const fitScore = fit?.technical_match_pct || 85;
-      const testScore = test?.percentage || 78;
+      const fitScore = fit?.technical_match_pct ?? 0;
+      const testScore = test?.percentage ?? 0;
+
+      // The composite needs a real fit analysis and a real exam result. Never substitute a default.
+      if (!fit || !test || typeof test.percentage !== "number") {
+        const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+        setText("compositeScore", "--");
+        const ring = document.getElementById("compositeRing");
+        if (ring) ring.style.setProperty("--value", 0);
+        setText("compositeVerdict", "Needs a fit analysis and an exam result");
+        setText("metricFitComponent", fit ? `${fitScore}%` : "--");
+        setText("metricTestComponent", test ? `${testScore}%` : "--");
+        return;
+      }
 
       const wFit = appState.fitWeight / 100;
       const wTest = appState.testWeight / 100;
@@ -2924,7 +2478,7 @@
           <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <div>
               <span class="text-[10px] font-mono font-bold text-blue-700 uppercase tracking-wider">Day ${dIdx + 1} Module</span>
-              <h3 class="text-sm font-bold text-slate-900 mt-0.5">${day.theme || day.title || 'Technical Drill'}</h3>
+              <h3 class="text-sm font-bold text-slate-900 mt-0.5">${escapeHtml(day.theme || day.title || 'Technical Drill')}</h3>
             </div>
             <span class="text-xs font-mono text-slate-500 px-2.5 py-0.5 rounded bg-slate-100 shrink-0 font-medium">${day.duration_hours || 2} Hours</span>
           </div>
@@ -2936,10 +2490,10 @@
                 <div id="row_${taskId}" class="task-row flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs hover:border-slate-300 transition ${isDone ? 'task-completed' : ''}">
                   <input type="checkbox" id="${taskId}" onchange="toggleTask(${dIdx + 1}, '${taskId}', this.checked)" ${isDone ? 'checked' : ''} class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-0 cursor-pointer shrink-0" />
                   <div class="flex-1 min-w-0">
-                    <span class="task-title text-slate-800 font-medium block leading-relaxed">${typeof task === 'string' ? task : task.description}</span>
+                    <span class="task-title text-slate-800 font-medium block leading-relaxed">${escapeHtml(typeof task === 'string' ? task : task.description)}</span>
                     ${task.resource_url ? `
-                      <a href="${task.resource_url}" target="_blank" class="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-800 hover:underline mt-1.5 font-mono font-medium">
-                        <span>Resource: ${task.resource_title || 'Reference Link'}</span>
+                      <a href="${safeUrl(task.resource_url)}" target="_blank" class="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-800 hover:underline mt-1.5 font-mono font-medium">
+                        <span>Resource: ${escapeHtml(task.resource_title || 'Reference Link')}</span>
                         <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                       </a>` : ''}
                   </div>
@@ -2971,7 +2525,7 @@
       }
 
       try {
-        await fetch(`${API_BASE}/api/curriculum/toggle-task`, {
+        await apiFetch(`${API_BASE}/api/curriculum/toggle-task`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -3065,7 +2619,7 @@
         showLoading("DirectML Speech Inference & STAR Extraction...");
 
         try {
-          const res = await fetch(`${API_BASE}/api/voice/transcribe`, {
+          const res = await apiFetch(`${API_BASE}/api/voice/transcribe`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ audio_base64: base64Data }),
@@ -3131,10 +2685,10 @@
         };
         btn.innerHTML = `
           <div class="flex items-center gap-2.5">
-            <span class="w-5 h-5 rounded bg-slate-100 text-slate-600 flex items-center justify-center font-mono text-xs">${item.icon}</span>
-            <span class="font-medium text-xs text-slate-800">${item.label}</span>
+            <span class="w-5 h-5 rounded bg-slate-100 text-slate-600 flex items-center justify-center font-mono text-xs">${escapeHtml(item.icon)}</span>
+            <span class="font-medium text-xs text-slate-800">${escapeHtml(item.label)}</span>
           </div>
-          <span class="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-semibold">${item.category}</span>
+          <span class="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-semibold">${escapeHtml(item.category)}</span>
         `;
         cont.appendChild(btn);
       });
@@ -3179,13 +2733,13 @@
     async function exportFitReportPDF() {
       showLoading("Compiling Strategic Fit Report PDF...");
       try {
-        const res = await fetch(`${API_BASE}/api/export/pdf`, {
+        const res = await apiFetch(`${API_BASE}/api/export/pdf`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             type: "fit_report",
             fit_report: appState.fitReport,
-            candidate_name: appState.profile?.name || "Candidate",
+            candidate_name: appState.profile?.candidate_name || "Candidate",
             role_title: appState.jdAnalysis?.role_title || "Target Role",
           }),
         }).then(r => r.json());
@@ -3202,7 +2756,7 @@
     async function exportFullDossierPDF() {
       showLoading("Compiling 360° Candidate Placement Dossier PDF...");
       try {
-        const res = await fetch(`${API_BASE}/api/export/pdf`, {
+        const res = await apiFetch(`${API_BASE}/api/export/pdf`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ type: "full_dossier" }),
@@ -3247,7 +2801,7 @@
     // Past Sessions Listing
     async function loadPastSessionsList() {
       try {
-        const res = await fetch(`${API_BASE}/api/sessions`).then(r => r.json());
+        const res = await apiFetch(`${API_BASE}/api/sessions`).then(r => r.json());
         const cont = document.getElementById("pastSessionsContainer");
         if (res.sessions && res.sessions.length > 0) {
           cont.innerHTML = "";
@@ -3257,16 +2811,16 @@
             btn.onclick = () => loadSessionData(s.session_id);
             const rawName = s.candidate_name || s.session_id || "Candidate";
             const initials = rawName.split(" ").filter(Boolean).map(n => n[0]).join("").slice(0, 2).toUpperCase() || "C";
-            const scoreVal = s.composite_score || (s.fit_match ? Math.round(s.fit_match) : null) || (rawName.includes("Priya") ? 88 : rawName.includes("Aarav") ? 87 : 85);
-            const scoreHtml = `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 shrink-0 ml-1.5">${scoreVal}%</span>`;
+            const scoreVal = s.composite_score || (s.fit_match ? Math.round(s.fit_match) : null);
+            const scoreHtml = scoreVal ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 shrink-0 ml-1.5">${scoreVal}%</span>` : "";
             btn.innerHTML = `
               <div class="flex items-center gap-2 min-w-0 flex-1">
                 <div class="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600 shrink-0 font-mono">
-                  ${initials}
+                  ${escapeHtml(initials)}
                 </div>
                 <div class="min-w-0 flex-1">
-                  <div class="font-semibold text-xs text-slate-800 truncate leading-tight">${rawName}</div>
-                  <div class="text-[10px] text-slate-400 truncate leading-tight mt-0.5">${s.role_title || 'Evaluation'}</div>
+                  <div class="font-semibold text-xs text-slate-800 truncate leading-tight">${escapeHtml(rawName)}</div>
+                  <div class="text-[10px] text-slate-400 truncate leading-tight mt-0.5">${escapeHtml(s.role_title || 'Evaluation')}</div>
                 </div>
               </div>
               ${scoreHtml}
@@ -3282,7 +2836,7 @@
     async function loadSessionData(sessionId) {
       showLoading(`Loading session ${sessionId}...`);
       try {
-        const res = await fetch(`${API_BASE}/api/sessions/${sessionId}`).then(r => r.json());
+        const res = await apiFetch(`${API_BASE}/api/sessions/${sessionId}`).then(r => r.json());
         if (res.state) {
           appState.sessionId = sessionId;
           appState.profile = res.state.profile;
@@ -3341,7 +2895,7 @@
     }
 
     function generateCalendarInvite() {
-      const name = appState.profile?.name || "Candidate";
+      const name = appState.profile?.candidate_name || "Candidate";
       const role = appState.jdAnalysis?.role_title || "Technical Candidate";
       const icsData = [
         "BEGIN:VCALENDAR",
@@ -3349,7 +2903,7 @@
         "PRODID:-//InterviewIQ Enterprise//Placement Assessment//EN",
         "BEGIN:VEVENT",
         `SUMMARY:Technical Round 2 Bar-Raiser: ${name} (${role})`,
-        `DESCRIPTION:Candidate Evaluation Briefing: Technical fit match ${appState.fitReport?.technical_match_pct || 85}%. Dual-weakness focus: ${appState.feedback?.weakest_skill || 'System Architecture'}.`,
+        `DESCRIPTION:Candidate Evaluation Briefing: Technical fit match ${appState.fitReport?.technical_match_pct ?? 0}%. Dual-weakness focus: ${appState.feedback?.weakest_skill || 'System Architecture'}.`,
         "DTSTART:20261125T100000Z",
         "DTEND:20261125T110000Z",
         "STATUS:CONFIRMED",
@@ -3368,10 +2922,10 @@
     }
 
     function copyEmailSummary() {
-      const name = appState.profile?.name || "Candidate";
+      const name = appState.profile?.candidate_name || "Candidate";
       const role = appState.jdAnalysis?.role_title || "Target Role";
       const score = document.getElementById("compositeScore").textContent || "80%";
-      const fit = appState.fitReport?.technical_match_pct || 85;
+      const fit = appState.fitReport?.technical_match_pct ?? 0;
       const weakest = appState.feedback?.weakest_skill || "Advanced Concurrency";
 
       const emailText = `Subject: Candidate Assessment Briefing — ${name} (${role})\n\nDear Hiring Committee,\n\nPlease find the automated evaluation summary for ${name} for the position of ${role}:\n\n- Overall Composite Placement Score: ${score}\n- Technical Capability Match: ${fit}%\n- Priority Remediation Area: ${weakest}\n- Hiring Recommendation: ${document.getElementById("compositeVerdict").textContent}\n\nFull evaluation dossier and 7-day curriculum are available in the InterviewIQ Enterprise portal.\n\nBest regards,\nInterviewIQ Automated Recruitment System`;
@@ -3399,7 +2953,7 @@
       resEl.textContent = "Validating key with Google Gemini API...";
 
       try {
-        const res = await fetch(`${API_BASE}/api/auth/validate-key`, {
+        const res = await apiFetch(`${API_BASE}/api/auth/validate-key`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ api_key: key }),
@@ -3454,7 +3008,7 @@
       };
 
       toast.className = `toast-slide px-4 py-2.5 rounded-lg border text-xs font-medium shadow-md flex items-center gap-2 pointer-events-auto ${colors[type] || colors.info}`;
-      toast.innerHTML = `<span>${message}</span>`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
 
       container.appendChild(toast);
       setTimeout(() => {

@@ -1,336 +1,203 @@
-# InterviewIQ — Comprehensive Knowledge Transfer (KT) Guide
+# InterviewIQ — Knowledge Transfer (KT) Guide
 
-**Current Date:** 2026-11-22  
-**Sprint Status:** Desktop Stack Architecture Complete & White Corporate Enterprise Platform Deployed (Go + Wails + React 18 + TypeScript + Tailwind CSS + Python DirectML Sidecar, 87/87 Tests Passing in 100% Reliability)  
-**UI/UX Theme:** White Corporate Enterprise (Stripe/Linear/Ashby Standard: #F8FAFC Canvas, #FFFFFF Pure White Cards, #E2E8F0 Hairline Borders, #0F172A Navy-Slate Ink, #1E40AF Corporate Sapphire)  
-**Active Models:** Google Gemini Modern Tiered Cascade (`gemini-2.5-flash` -> `gemini-flash-latest` -> `gemini-2.0-flash` -> Tier 2 Lite -> Tier 3 Pro)  
-**Test Suite Health:** 87 of 87 unit, integration, and desktop sidecar API tests passing cleanly (100% OK in 3.3s)  
-**API Key Governance:** User-Supplied & Verified via Real-Time Cloud Probe (Zero Hardcoded Keys)  
-**Rate Safety:** Atomic Reservation Token-Bucket Rate Pacer (<=12 RPM) & Two-Tier SHA-256 Cache (RAM + SQLite)  
+**Last KT Update:** 2026-12-04 (rewritten for the desktop stack and the Claude Code workflow)
+**Current Commit:** `429ace9` on `main` (in sync with `origin/main`)
+**Architecture:** Go + Wails v2 shell → Python sidecar (Starlette/Uvicorn on `127.0.0.1:8000`) → multi-agent Gemini pipeline + SQLite
+**Frontend Shipped Today:** `frontend/dist/index.html` (vanilla JS single-page app, Tailwind, served by the sidecar)
+**Test Suite:** 115 of 115 passing (`unittest discover`, measured 4.9 s on 2026-12-04)
+**Scoring Invariants (unchanged):** Composite = 0.45 × Fit + 0.55 × Test; Technical Match = (Matched Mandatory / Total Mandatory) × 100
 
----
-
-## 1. Executive Summary & Project Mission
-**InterviewIQ** is an enterprise-grade AI placement assessment and interview preparation platform developed as a flagship project for Digital Transformation (MBA). It transforms traditional, fragmented placement preparation (static question banks, blind ATS keyword checkers, and un-scalable human coaching) into an integrated, evidence-grounded, multi-agent digital pipeline.
-
-**Core Tagline:** *"Don't Practice Questions. Experience the Assessment."*
-
-The platform combines structural resume-JD alignment, timed 30-MCQ testing, interactive multimodal voice simulations using zero-cost Google Local NLP, automated corporate PDF dossier generation, institutional cohort analytics for university placement cells, and company intelligence RAG.
+> **Read first:** Section 9 (Next Phase) and Section 10 (Open Blockers). The frontend ownership question in Section 10 must be settled before frontend work starts. The LMS (LTI) phase was dropped on 2026-12-04.
 
 ---
 
-## 2. Decoupled Multi-Agent Architecture
-InterviewIQ employs a modular, event-driven multi-agent framework governed by a master Orchestrator. Each agent operates across a distinct analytical domain with strict data contracts:
+## 1. Mission
+InterviewIQ is a placement-preparation platform for MBA Digital Transformation candidates. It compares a resume with a job description (JD) and runs the candidate through a multi-agent assessment: structural fit, a checklist-driven question bank, a timed 30-question MCQ exam, a voice interview simulator, a unified readiness score, and a 7-day micro-curriculum. Output is a corporate PDF dossier.
 
-### 2.1 Resume Reviewer Agent (`agents/resume_reviewer.py`)
-- **Role:** Ingests candidate resumes in PDF, DOCX, or plain text formats.
-- **Output:** Structured profile: Candidate Bio, Education, Technical Skills, Projects, and Experience.
-- **Challenge Areas:** Highlights methodological ambiguities, unquantified claims, or architecture choices ripe for interviewer scrutiny.
-- **Status:** Core baseline agent (100% preserved and untouched).
-
-### 2.2 JD Analyzer Agent (`agents/jd_analyzer.py`)
-- **Role:** Dissects Job Descriptions into structured requirement categories: Mandatory Skills (core desk capabilities), Preferred Skills (certifications, tools), Platforms, and Domain Competencies.
-- **Priority Weighting:** Assigns operational corporate hiring weights to each requirement.
-- **Status:** Core baseline agent (100% preserved and untouched).
-
-### 2.3 Fit Analysis Module (`agents/fit_analyzer.py`)
-- **Role:** Conducts mathematical and qualitative fit evaluation against the target JD.
-- **Technical Match Formula:** `(Matched Mandatory / Total Mandatory) * 100`.
-- **Experience Tier Matrix:** Evaluates seniority on a 10-point scale (`< 3y: 4pts`, `3-5y: 6pts`, `5-8y: 8pts`, `8y+: 10pts`).
-- **4-Column Requirements Matrix:** `Requirement`, `Category`, `Resume Evidence / Gaps` (with `Present:` / `Missing:` prefixes), and `Status Badge`.
-- **Recruitment Policy Decision Engine:** Synthesizes corporate decisions (`STRONG HIRE`, `SHORTLIST`, `CONDITIONAL`, `REJECT`), citation of the governing rule triggered, justification bullets, and Alternative Role Routing.
-- **Status:** Core baseline agent (100% preserved and untouched).
-
-### 2.4 Question Bank Agent (`agents/question_bank.py`)
-- **Role:** Extracts a complete JD Topic Checklist covering 100% of skills, tools, and competencies.
-- **Categorization:** Classifies each topic against the resume as `Gap`, `Claimed`, or `Untested`.
-- **5-Dimensional Questioning:** Technical Deep-Dive, Problem Solving / Scenarios, Behavioral STAR, Resume Challenges, and Gap Mitigation.
-- **Dynamic Re-weighting:** Supports 2.5x sampling emphasis on diagnosed candidate weakness topics.
-
-### 2.5 Online Test Agent (`agents/online_test_agent.py`)
-- **Role:** Generates and administers timed 30-MCQ customized examinations strictly weighted by the JD topic checklist.
-- **Anti-Cheating Option Shuffle:** Deterministically shuffles option positions (A-D) while maintaining correct answer tracking.
-- **Auto-Grading:** Produces a Topic-Wise Accuracy Breakdown Table and itemized review with candidate selection, correct answer, pass/fail status, and domain rationales.
-- **Schema Normalization:** Dual-key normalization enforcing `"question"` and `"question_text"`.
-
-### 2.6 Feedback Agent (`agents/feedback_agent.py`)
-- **Role:** Merges structural fit/gap analysis with empirical test results into a de-duplicated Topic Readiness Matrix.
-- **Dual-Weakness Detection:** Flags dual-weakness topics (failed in online test AND identified as resume gap) with **`🚨 HIGH PRIORITY`** alerts.
-- **Composite Readiness Score:** `45% Structural Fit + 55% Empirical Online Test`.
-- **Roadmap:** Formulates a prioritized 48-hour revision roadmap with concrete practice exercises and extracts `prioritized_topics_for_next_round`.
-
-### 2.7 Central Orchestrator (`orchestrator/orchestrator.py`)
-- **Role:** Coordinates session lifecycle, manages cross-agent state transitions, and controls round progression.
-- **Key Methods:** `generate_online_test()`, `submit_online_test()`, `finalize_readiness_report()`, and `trigger_next_round()`.
-- **Failsafe Engine:** Presentation-safe fallback engine ensuring 100% demo uptime even if API quotas are exhausted.
-
-### 2.8 Voice Interview Simulator Agent (`agents/voice_interview_agent.py`)
-- **Role:** Conducts interactive, turn-by-turn conversational mock interviews.
-- **Audio Pipeline:** Powered by Google Local NLP (HTML5 Web Speech API for Speech-to-Text and SpeechSynthesis for Text-to-Voice) directly in the browser—zero external cloud API costs, zero token consumption, and zero latency.
-- **Speech Analytics:** Real-time analysis of words-per-minute (WPM), filler word detection (`um`, `uh`, `like`, `you know`, `actually`), STAR methodology compliance scoring, and question-by-question scoring breakdown.
-
-### 2.9 Agentic Company Intelligence RAG (`agents/company_intel_agent.py`)
-- **Role:** Retrieves culture profiles, interview styles, and behavioral evaluation rubrics.
-- **Knowledge Base:** Indexes curated rubrics for Amazon (16 Leadership Principles), Google (Googleyness & Problem Solving), McKinsey (PEI & Case Structuring), Goldman Sachs (Risk & Analytical Precision), and Microsoft (Growth Mindset).
-- **Enrichment:** Automatically embeds company-specific principles into Step 2 culture cards and Step 3 Behavioral STAR questions.
-
-### 2.10 Automated Corporate PDF Dossier Engine (`utils/pdf_exporter.py`)
-- **Role:** Generates multi-page, publication-quality vector PDF evaluation dossiers using ReportLab.
-- **Contents:** Executive summary banner, strict match dials, 4-column requirements matrix, 30-MCQ topic breakdown, voice interview speech metrics, and 48-hour study roadmap.
-- **Access:** 1-click downloads from Step 2, Step 5, and the sidebar.
-
-### 2.11 Multi-Tenant Relational Database Layer (`utils/database.py`)
-- **Role:** SQLite persistence engine (`data/interviewiq.db`) with 8 relational tables:
-  - `users`: Candidate accounts, full names, and target domains.
-  - `sessions`: Multi-round assessment session metadata.
-  - `fit_evaluations`: Requirements matrix, match scores, and corporate hiring decisions.
-  - `test_attempts`: 30-MCQ question submissions and pass/fail metrics.
-  - `readiness_reports`: Unified diagnostic matrix, study roadmap, and priority topics.
-  - `session_snapshots`: Full state persistence snapshots.
-  - `api_response_cache`: Two-tier SHA-256 prompt hash cache.
-  - `curriculum_plans`: 7-day personalized prep plans with interactive checklist completion states.
-
-### 2.12 API Quota Manager & Two-Tier Cache (`utils/api_quota_manager.py`, `utils/gemini_cache.py`)
-- **API Quota Manager:** Token-Bucket rate pacer enforcing <=12 RPM (2.0s minimum inter-request cooldown), sliding-window RPM tracker, and active cloud key validation probe.
-- **Two-Tier Cache:** L1 in-memory LRU cache + L2 SQLite persistent cache keyed by SHA-256 hash of normalized prompts and model parameters. Returns responses in 0 ms and consumes 0 tokens on repeated queries.
-
-### 2.13 Dynamic 7-Day Personalized Micro-Curriculum Agent (`agents/micro_curriculum_agent.py`)
-- **Role:** Converts diagnosed candidate weaknesses into an achievable, structured 7-day study schedule.
-- **Curated Resource Library (`utils/curriculum_resources.py`):** Static database of 35+ topics linking 100% free learning assets: YouTube full courses, Mode Analytics, Coursera (free audit), LeetCode, and cheat sheets (zero API calls).
-- **Structure:** Days 1-3 (High-Priority focus), Days 4-5 (Medium-Priority consolidation), Day 6 (Targeted Question Bank drill linking to Step 3), Day 7 (Full Mock Exam linking to Step 4). Includes an Emergency 2-Day Sprint for 48-hour turnarounds.
-- **UI:** Rendered in Step 6 of the application with interactive checkbox tracking.
-
-### 2.14 Google Local NLP Speech & Domain Lexicon Architecture (`utils/domain_vocabulary.py`, `utils/speech_engine.py`, `utils/speech_analytics.py`)
-- **Domain Phonetic Corrector (`utils/domain_vocabulary.py`):**
-  - Curated dictionary of 120+ business, tech, and consulting terms (MECE, EBITDA, P&L, DCF, SQL, PyTorch, Kubernetes, KPI, CAC, LTV, ARR).
-  - Whole-word regex mapping repairs common speech-to-text confusions (*"macy"* $\rightarrow$ `MECE`, *"ebita"* $\rightarrow$ `EBITDA`, *"piano"* $\rightarrow$ `P&L`, *"sequel"* $\rightarrow$ `SQL`).
-  - Spelled-out acronym reunification (`"k p i"` $\rightarrow$ `KPI`, `"c a c"` $\rightarrow$ `CAC`, `"a r r"` $\rightarrow$ `ARR`).
-- **Acoustic Pre-Processing (`utils/speech_engine.py`):**
-  - Pure Python + NumPy signal inspection: computes RMS volume, peak amplitude, SNR in dB, and detects silence or clipped audio before API calls.
-  - Ambient noise calibration and dynamic energy thresholding (`adjust_for_ambient_noise`, `dynamic_energy_threshold = True`).
-  - Multi-hypothesis candidate rescoring: extracts candidate alternatives from Google's endpoint (`show_all=True`) and rescores candidates using domain term density.
-  - Multi-accent localization (`en-US`, `en-IN`, `en-GB`, `en-AU`).
-- **Deep Verbal Communication Diagnostics (`utils/speech_analytics.py`):**
-  - Disfluency analysis: categorizes non-lexical vocalizations (*"um"*, *"uh"*) vs lexical hesitation crutches (*"basically"*, *"like"*), and detects duplicate token stutters (*"I I"*).
-  - Lexical Diversity: Type-Token Ratio (TTR) with vocabulary richness classifications.
-  - Chronological STAR flow validation: verifies that Situation precedes Action, and Action precedes Result.
-  - Syntactic style analysis: evaluates active executive verbs vs passive voice density.
+**Tagline:** *"Don't Practice Questions. Experience the Assessment."*
 
 ---
 
-## 3. Technology Stack & Environment Configuration
-- **Programming Language:** Python 3.11+
-- **LLM Provider:** Google Gemini API with modern 16-model tiered cascade:
-  - **Tier 1 (High-Performance Flash):** `gemini-2.5-flash`, `gemini-flash-latest`, `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-2.0-flash`
-  - **Tier 2 (Ultra-Efficient Lite):** `gemini-2.5-flash-lite`, `gemini-flash-lite-latest`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-2.0-flash-lite`, `gemini-1.5-flash-8b`
-  - **Tier 3 (Deep-Reasoning Pro):** `gemini-2.5-pro`, `gemini-1.5-pro`, `gemini-pro`
-- **Dynamic Model Auto-Discovery:** Double-checked caching query via `genai.list_models()` prioritizes working models on user's API key.
-- **Session 404 Blacklisting:** Thread-safe `_BLACKLISTED_MODELS` with `_blacklist_lock` prevents repeated attempts on retired endpoints.
-- **Atomic Reservation Rate Pacer:** `wait_for_slot` reserves timestamps under lock in <1μs and sleeps outside lock, eliminating UI telemetry freezes.
-- **Frontend Framework:** Streamlit with custom design tokens (`frontend/styles/neumorphism.css`).
-- **Database:** SQLite 3 (`data/interviewiq.db`) with WAL mode enabled and foreign key indexes.
-- **PDF Generation:** ReportLab 3.x / 4.x.
-- **Voice Engine:** Google Local NLP (HTML5 Web Speech Recognition + SpeechSynthesis + Domain Phonetic Corrector).
-- **Audio Processing:** Pure Python `wave`, `math`, `numpy` (zero external C-dependencies).
-- **Containerization:** Docker (Python 3.11-slim) and Docker Compose (`docker-compose.yml`).
-- **Secret Management:** Strict user-supplied key policy via Step 1 Onboarding Gatekeeper. Zero hardcoded keys in `.env` or repository.
+## 2. Architecture
+
+### 2.1 Runtime Layers
+| Layer | Location | Role |
+|---|---|---|
+| Desktop shell | `main.go`, `app.go`, `wails.json` | Wails v2 window; embeds `frontend/dist` via `//go:embed all:frontend/dist` |
+| Sidecar supervisor (Go) | `internal/sidecar/manager.go`, `client.go` | Starts/stops the Python process, creates a per-run bearer token, polls `/health`, typed HTTP client |
+| Sidecar API (Python) | `sidecar/server.py` | Starlette routes, bearer auth, static mount of `frontend/dist` at `/` |
+| Hardware probe | `sidecar/directml/engine.py` | Probes DirectX 12 adapters, falls back to CPU |
+| Embeddings / STT helpers | `sidecar/directml/embeddings.py`, `whisper_stt.py` | Semantic similarity; WPM, filler density, STAR alignment |
+| Agents & orchestration | `agents/`, `orchestrator/orchestrator.py` | Pipeline logic (Section 3) |
+| Persistence & utilities | `utils/database.py`, `utils/gemini_client.py`, `utils/api_quota_manager.py`, `utils/gemini_cache.py`, `utils/document_parser.py`, `utils/pdf_exporter.py`, `utils/speech_*.py`, `utils/domain_vocabulary.py`, `utils/curriculum_resources.py`, `utils/quality_controller.py` | Cross-cutting services |
+| Shipped UI | `frontend/dist/index.html` | Vanilla JS SPA used by the sidecar and by `launch.bat` |
+| React UI (scaffold) | `frontend/src/**`, `frontend/vite.config.ts` | React 18 + TypeScript + Tailwind; **not built or verified in the current environment** (no `node_modules`) — see Section 10 |
+
+### 2.2 Sidecar API Surface (`sidecar/server.py`)
+- `GET /health`, `GET /api/telemetry`, `GET /favicon.ico` (204 with SVG data-URI fallback)
+- `POST /api/auth/validate-key` — live key probe
+- `POST /api/pipeline/onboard`, `/fit-analysis`, `/question-bank`, `/online-test`, `/score-test`, `/feedback`, `/curriculum`
+- `POST /api/curriculum/toggle-task`
+- `POST /api/voice/transcribe`, `POST /api/semantic/similarity`
+- `POST /api/export/pdf`
+- `POST /api/parse/document` — PDF / DOCX / plain text to extracted text (base64 Data URL or multipart)
+- `GET /api/sessions`, `GET /api/sessions/{session_id}`
+- `Mount("/")` — serves `frontend/dist`
+
+All `/api/*` routes require the bearer token issued by the Go supervisor.
+
+### 2.3 Launch Paths
+- **Double-click (primary):** `launch.bat` kills orphan processes on port 8000, starts `python -m sidecar.server --port 8000` minimized, polls `/health`, then opens Microsoft Edge (or Chrome) in `--app=http://127.0.0.1:8000` mode.
+- **Wails desktop build (alternate):** `wails dev` / `wails build` run `main.go`, which embeds `frontend/dist`. Because the embedded assets are the same folder the React build writes to, this path is coupled to the frontend ownership issue in Section 10.
 
 ---
 
-## 4. Google API Quota Protection & Gatekeeper Architecture
+## 3. Multi-Agent Pipeline
 
-### 4.1 The Challenge
-Google Gemini Free Tier imposes strict limits:
-- Maximum 15 Requests Per Minute (RPM).
-- 1,500 Requests Per Day (RPD).
-- 1,000,000 Tokens Per Minute (TPM).
+Each agent extends `BaseAgent` (`agents/base_agent.py`), which provides a 6-stage resilient JSON parser (markdown fence stripping, outer `{…}` / `[…]` extraction, repair passes) and deterministic failsafe generators (`_generate_failsafe_resume`, `_generate_failsafe_jd`, `_generate_failsafe_fit`) so an upstream API outage never blocks a demo.
 
-Burst calls from multi-agent pipelines frequently trigger `ResourceExhausted 429` errors if unmanaged.
+| Agent | File | Responsibility |
+|---|---|---|
+| Resume Reviewer | `agents/resume_reviewer.py` | Bio, education, skills, projects, experience, challenge areas |
+| JD Analyzer | `agents/jd_analyzer.py` | Mandatory vs preferred skills, platforms, domain competencies, weights |
+| Fit Analyzer | `agents/fit_analyzer.py` | Technical match, experience tier (`<3y 4pts`, `3–5y 6pts`, `5–8y 8pts`, `8y+ 10pts`), 4-column requirements matrix, decision engine (`STRONG HIRE`, `SHORTLIST`, `CONDITIONAL`, `REJECT`) |
+| Question Bank | `agents/question_bank.py` | 100% topic checklist tagged `Gap` / `Claimed` / `Untested`; 5 question dimensions; 2.5× re-weighting on weak topics |
+| Online Test | `agents/online_test_agent.py` | 30-MCQ timed exam; deterministic option shuffle; dual-key schema (`question` and `question_text`); `score_test` accepts list or dict |
+| Feedback | `agents/feedback_agent.py` | Unified readiness matrix; `HIGH PRIORITY` dual-weakness flags; 45/55 composite; 48-hour roadmap |
+| Micro-Curriculum | `agents/micro_curriculum_agent.py` | 7-day plan from `utils/curriculum_resources.py` (35+ topics, free resources only) |
+| Company Intel | `agents/company_intel_agent.py` | Leadership principles / rubrics for Amazon, Google, McKinsey, Goldman Sachs, Microsoft |
+| Voice Interviewer | `agents/voice_interview_agent.py` | Turn-by-turn mock interview; accepts `str` or `dict` challenge items |
 
-### 4.2 The Solution Architecture
-```
-[User Request / Agent Action]
-              |
-              v
-    +-------------------+
-    | Two-Tier Cache    | ---- Cache Hit ----> Return Cached Response (0 ms, 0 Tokens)
-    | (RAM L1 + SQLite) |
-    +-------------------+
-              | Cache Miss
-              v
-    +-------------------+
-    | API Quota Manager | <--- Token-Bucket Rate Pacer (<= 12 RPM, >= 2.0s Cooldown)
-    | (Wait for Slot)   | <--- Dynamic 429 Retry-After Extractor (regex backoff)
-    +-------------------+
-              | Slot Granted
-              v
-    +-------------------+
-    | Gemini Client     | ---> Official Cascade: gemini-1.5-flash -> 2.0-flash -> 1.5-flash-8b -> 1.5-pro
-    | (Budgeted Tokens) | ---> Stores Success in Two-Tier Cache for Future Zero-Cost Reuse
-    +-------------------+
-```
+**Orchestrator** (`orchestrator/orchestrator.py`): `process_onboarding(resume_text, jd_text, stage_callback=None, mode="complete")` runs either:
+- `strategic_only` — Strategic Fit & Question Bank alone (5 stages, ~10–15 s); on-demand test calibration later.
+- `complete` — full pipeline including the 30-MCQ pre-calibration (6 stages, ~35–45 s).
 
-1. **Mandatory Onboarding Gatekeeper (Step 1):**
-   - Streamlit execution halts (`st.stop()`) until the user supplies a valid Gemini API key.
-   - Validation probe executes a 1-token test call (`ping`) to Google AI Studio to confirm key validity and quota health before unlocking the pipeline.
-2. **Token-Bucket Rate Pacer:**
-   - Enforces a conservative 12 RPM ceiling (leaving a 20% safety margin below the 15 RPM free tier limit).
-   - Enforces a 2.0-second cooldown between successive calls to eliminate burst rejections.
-3. **Two-Tier SHA-256 Response Cache:**
-   - Caches Gemini responses in RAM and persists them into `data/interviewiq.db` (`api_response_cache` table).
-   - Test suite execution runs in **2.561 seconds** for 66 tests due to cache hits and database DDL optimization.
-4. **Token Budgeting:**
-   - Prompts enforce strict `max_output_tokens` limits (300 to 1,500 tokens depending on agent task) to prevent context window bloat and reduce TPM usage.
-5. **Thread Safety & Database DDL Optimization (Session #9):**
-   - Mutex `threading.Lock()` guards on `APIQuotaManager` and `GeminiCache` prevent race conditions in multi-threaded environments.
-   - `DatabaseManager.init_db()` uses `_initialized_paths` set caching to eliminate redundant table/index creation on every query.
-   - SQLite configured in WAL mode (`PRAGMA journal_mode = WAL;`) for non-blocking concurrent reads and resilient writes.
+Step-by-step methods used by the sidecar: `ingest_data`, `run_resume_review`, `run_jd_analysis`, `run_fit_analysis`, `generate_question_bank`, `run_feedback`, `generate_micro_curriculum`, plus `generate_online_test`, `submit_online_test`, `finalize_readiness_report`, `trigger_next_round`, and `set_api_key`.
+
+**Quality controller** (`utils/quality_controller.py`): `MultiAgentQualityController` audits each sub-agent deliverable (completeness, specificity, matrix depth, question quality, option validity, roadmap viability) and returns quality badges for the UI.
 
 ---
 
-## 5. Google Local NLP Multimodal Voice Engine
-To avoid third-party API dependencies (OpenAI Whisper, ElevenLabs) and eliminate voice API costs, InterviewIQ leverages **Google Local NLP**:
-- **Speech-to-Text (STT):** Browser-native `webkitSpeechRecognition` / `SpeechRecognition` powered by Google's local/browser NLP speech model. Provides real-time interim results and final transcript with zero API keys.
-- **Text-to-Voice (TTS):** Browser-native `window.speechSynthesis` delivering natural, multi-voice interview prompts without audio file downloads.
-- **Analytics Engine (`utils/speech_analytics.py`):**
-  - Words Per Minute (WPM) cadence evaluation (optimal: 120-160 WPM).
-  - Filler word pattern detection (`um`, `uh`, `like`, `you know`, `actually`, `basically`).
-  - Behavioral STAR (Situation, Task, Action, Result) methodology compliance scoring.
-  - Overall speech confidence score (0-100%).
+## 4. Gemini Integration, Rate Pacing and Caching
+
+- **Models:** `DEFAULT_MODEL_CASCADE` in `utils/gemini_client.py` (line ~26) is the source of truth. Tier 1 is Flash, Tier 2 is Lite, Tier 3 is Pro. Do not copy the list into docs; read the constant.
+- **Discovery:** `genai.list_models()` filters to models that support `generateContent`, keeps cascade order, and appends any extra discovered models.
+- **Failover:** 404 (retired model) → thread-safe session blacklist (`_BLACKLISTED_MODELS`, `_blacklist_lock`). 429 → on the first attempt, wait if the server's retry delay is ≤ 8 s, otherwise fail over. 500/502/503/504, `ConnectionError`, `RemoteDisconnected` → bounded retry then cascade.
+- **Pacer:** `utils/api_quota_manager.py` reserves timestamps under a lock and sleeps outside it (`MIN_CALL_INTERVAL_SEC = 2.0`, ≤ 12 RPM).
+- **Cache:** `utils/gemini_cache.py` — L1 RAM LRU + L2 SQLite `api_response_cache`, keyed by SHA-256 of normalized prompt and parameters. Repeat calls cost 0 tokens.
+- **Key policy:** user-supplied key only. No key is hardcoded, written to `.env`, or stored on disk by the app. Validation is a live probe (`/api/auth/validate-key`).
 
 ---
 
-## 6. Real-Time Exam Timer & Anti-Cheating Engine
-- **Component:** `frontend/components/exam_timer.html` embedded via `streamlit.components.v1.html`.
-- **Countdown Timer:** 30-minute client-side JavaScript countdown with local storage synchronization.
-- **Anti-Cheating Proctor:** Tracks tab blur and window switch events. Alerts candidate on tab change and logs violation counts.
-- **Auto-Submit:** Automatically triggers exam submission when time expires.
-- **Option Shuffle:** `agents/online_test_agent.py` shuffles options deterministically per candidate session to prevent answer-key sharing while preserving correct grading.
+## 5. Document Ingestion (PDF and DOCX)
+
+- `utils/document_parser.py` — `DocumentParser.extract_text_from_bytes(file_bytes, filename)`.
+  - PDF: `pdfplumber` → `pypdfium2` → `pdfminer` fallback chain.
+  - DOCX: `python-docx`.
+  - Plain text: encoding fallbacks.
+  - Normalization: hyphenated line-wrap repair and whitespace collapse.
+  - No disk writes. Uploads stay in memory.
+- Resume and JD dropzones in the UI post to `/api/parse/document`; the extracted text then feeds the normal onboarding flow.
 
 ---
 
-## 7. Institutional Placement Analytics & Heatmaps
-Designed specifically for Business School Placement Directors and Training Officers:
-- **Batch Processing:** Upload candidate rosters (CSV / JSON) or generate synthetic institutional cohorts.
-- **Curriculum Gap Heatmaps:** Automatically flags skills where >=50% of the cohort demonstrates critical deficits.
-- **Performance Quartiles:** Segregates students into `Tier 1: Ready for Elite Placement` (>=80%), `Tier 2: Competitive with Minor Gaps` (65-79%), `Tier 3: Intensive Remediation Required` (<65%).
-- **Data Export:** Instant download of batch analytics in CSV and JSON for academic committee presentations.
+## 6. Persistence (`utils/database.py`)
+
+- SQLite at `data/interviewiq.db`, WAL mode, `synchronous = NORMAL`, `timeout = 15.0`, foreign keys on.
+- `get_connection()` is a `contextlib.contextmanager` that always closes the handle (fixes earlier handle leaks).
+- Schema is created once per DB path (`_initialized_paths` guard).
+- Tables: `users`, `sessions`, `fit_evaluations`, `test_attempts`, `readiness_reports`, `session_snapshots`, `api_response_cache`, `curriculum_plans`. The pruned Phase 25A/25B tables are not in the schema.
+- Indexes on every child foreign key, plus `idx_snapshots_session` and `idx_snapshots_updated` (added 2026-11-23).
+- Curriculum progress: `toggle_curriculum_task(session_id, day_number, task_id, completed)` with automatic day-completion calculation. The older 4-argument `update_curriculum_progress` call was the source of a silent persistence bug and is now fixed.
+- All queries are parameterized (`?`). A non-functional test checks SQL-injection defense.
 
 ---
 
-## 8. Current Project Status, Checkpoint & Why We Stopped
+## 7. PDF Dossier (`utils/pdf_exporter.py`)
 
-### Current Status
-- **Phase Matrix:** All 30 phases completed and verified live (Phases 0 through 25I), Session #20 Dual Onboarding Modes, Session #21 Multi-Model Cascade Modernization, Session #22 Multi-Subagent Output Quality Verification Engine, Session #23 Header Badges Removal & Advisory Terms Disclaimer, Session #24 Local Key Persistence Removal, Session #25 GitHub Push Protection Secret Remediation & Developer Attribution, Session #26 GitHub Actions CI Pipeline Resolution & Production Hardening, and Session #27 Streamlit Community Cloud Hosting Deployment.
-- **Test Suite:** **101 of 101 unit, integration, and Streamlit UAT tests passing cleanly (100% pass rate in 22.5s)** with 0 failures, 0 errors, 0 warnings.
-- **CI/CD Pipeline Health:** Fully modernized GitHub Actions CI (`.github/workflows/ci.yml`) with recursive bytecode compilation via `compileall`, concurrency controls, manual workflow dispatch, and headless testing environment variables (`PYTHONPATH=.`, `STREAMLIT_SERVER_HEADLESS="true"`).
-- **Security & Privacy:** 100% Zero-Leak verified. No live API keys, GCP credentials, or candidate PII exist in git history, code, or documentation. Local `.env` writeback has been removed. Key is strictly held in transient session state memory.
-- **Hosting Readiness:** Dual entrypoints (`frontend/app.py` and `streamlit_app.py`) live on GitHub `main` branch. Tested and compatible with Streamlit Community Cloud, Hugging Face Spaces, and Docker.
-- **Production Containerization:** Hardened `Dockerfile` with non-root security (`appuser`, UID 1000), `ffmpeg` installation, and lean build layers; fortified `.dockerignore` blocking `.env`, SQLite databases, and candidate session JSON files.
-- **Developer Attribution:** Executive card rendered across application views: *"Developed by your frd Nitish and Jeevana"*.
-- **Stability:** 100% demo uptime guaranteed via rate pacing, two-tier caching, dynamic discovery, session 404 blacklisting, and deterministic failsafe fallback synthesis across all upstream agents.
-- **Design System:** Centralized Theme tokens (`theme.py`), 40+ zero-dependency inline SVG vector icons (`icons.py`), decoupled UI component kit (`ui_kit.py`), clean hero headers without badge clutter, interactive stepper (`UI.stepper`), and high-contrast neumorphic glass aesthetics.
-- **Advisory Disclaimer & Terms of Use:** Globally rendered executive card footer on all application views specifying probabilistic AI nature, possible errors/false outputs, use at own risk, and terms of use agreement.
-- **Dynamic Model Auto-Discovery & Zero 404 Guarantee:** Active tiered cascade (`gemini-2.5-flash`, `gemini-flash-latest`, `gemini-3.8-flash`, etc.) with session blacklisting for 404s. Retired models (`gemini-pro`, `gemini-1.5-flash`) can never cause cascading crashes.
-- **Output Quality Verification Engine:** In-process Multi-Agent Quality Controller evaluates sub-agent deliverables (completeness, specificity, requirements matrix depth, 5-dimensional questions, option validity, and 48-hour study roadmap viability) and binds real-time quality badges to the executive UI.
-- **Non-Blocking Telemetry:** Atomic timestamp reservation rate pacer guarantees <=12 RPM while releasing mutex lock before sleep, keeping Streamlit UI telemetry 100% non-blocking.
-- **Reporting:** Standalone 2-3 page Strategic Fit Report PDF (`generate_fit_report_pdf`) and full multi-step Dossier PDF available on Step 2.
-- **Dual-Mode Candidate Onboarding:**
-  - **Option 1 (Fast Track):** *Run Strategic Fit & Question Bank Alone* (5 Stages, ~10–15s). Skips 30-MCQ online test calibration upfront, sanitizes state (`online_test = None`), and enables on-demand test calibration if the candidate chooses to proceed to Step 4.
-  - **Option 2 (Full Pipeline):** *Perform Complete Analysis from Start till End* (6 Stages, ~35–45s). Pre-calibrates the 30-MCQ test upfront, populating all downstream assessment stages.
-
-### Where We Stopped
-- **Session #24 Accomplishments:**
-  1. Excised the `save_to_env` checkbox and `.env` local file writing logic from `frontend/app.py`, ensuring user API keys remain strictly in transient session state memory.
-  2. Performed a complete zero-personal-data and hosting-readiness audit across the entire codebase and repository.
-- **Session #25 Accomplishments:**
-  1. Resolved GitHub Push Protection rejection (`commit 169fb47b534f6baf9d128e3aba25a934a0e289df path: docs/PROJECT_LOG.md:35`).
-  2. Soft-reset Git history to `9503e49` (`Initial commit`), detaching commits with historical API keys.
-  3. Redacted historical key strings across `docs/PROJECT_LOG.md` (lines 35, 127, 235) replacing them with `[REDACTED_API_KEY]`.
-  4. Implemented `UI.about_developer_card()` with exact attribution: *"Developed by your frd Nitish and Jeevana"*.
-  5. Added developer card to main app layout in `frontend/app.py` alongside `UI.disclaimer_footer()`, and updated sidebar credits.
-  6. Added `test_about_developer_card_rendering()` to `tests/test_ui_kit.py` and updated Streamlit UAT test in `tests/test_uat_streamlit_app.py`.
-- **Session #26 Accomplishments:**
-  1. Diagnosed GitHub Actions CI failure on commit `8f5cf89` caused by static `py_compile` calls on 3 deleted pruned modules (`case_study_agent.py`, `compensation_negotiator.py`, `cohort_analyzer.py`).
-  2. Modernized `.github/workflows/ci.yml` with recursive bytecode compilation via `compileall`, manual workflow dispatch, concurrency controls, and headless Linux environment variables.
-  3. Hardened `.dockerignore` to strictly prevent baking `.env`, SQLite databases, and candidate session JSON files into container layers.
-  4. Hardened `Dockerfile` with non-root security (`appuser`, UID 1000), `ffmpeg`, and layer optimization.
-  5. Modernized `deploy.sh`, `deploy.bat`, and `deploy_hf.bat` with dual Docker Compose detection and pre-flight checks.
-- **Session #27 Accomplishments:**
-  1. Created root entrypoint `streamlit_app.py` bridging directly to `frontend/app.py`, satisfying Streamlit Community Cloud's default repository search path.
-  2. Guided resolution of DNS subdomain validation error: replacing `interview_iq` (invalid underscore) with `interview-iq` (RFC compliant hyphen).
-  3. Fortified `tests/test_uat_streamlit_app.py` to be environment-agnostic, handling both pre-authenticated and clean sessions.
-  4. Authored `docs/GITHUB_DEPLOYMENT_AND_PUSH_STRATEGY.md` and regenerated all 6 Microsoft Word (`.docx`) dossiers in `/docs`.
-- **Session #28 Accomplishments:**
-  1. Engineered an interactive Viewport Mode switcher in `frontend/app.py` and `frontend/styles/theme.py` with 4 operational modes (`🖥️ Auto (Responsive)`, `📱 Mobile View (390px)`, `📟 Tablet View (820px)`, `💻 Desktop (Wide)`) enabling desktop simulation of smartphone and tablet devices with drop shadows and single-column forced stacking.
-  2. Implemented a 4-tier responsive CSS grid engine in `frontend/styles/neumorphism.css` (<480px compact mobile, 480px–768px standard mobile, 769px–1024px tablet, >1024px desktop) with `.responsive-stat-grid`, `.culture-grid`, and horizontal touch-scrollable tabs (`[data-baseweb="tab-list"]`).
-  3. Enforced WCAG 2.5.5 touch target compliance ($\ge 44$px) across buttons, MCQ options, and widened Step 6 curriculum checkboxes to 15% width.
-  4. Added adaptive label folding in `UI.stepper` (<576px) and fluid typography scaling via CSS `clamp()` in `UI.metric_card`, `UI.stat_card`, and `UI.hero_header`.
-  5. Conditioned `voice_recorder.html` with viewport meta tag, 16px iOS auto-zoom elimination, and 280px container height.
-  6. Expanded automated test suite from 101 to **108 tests** (19 UI kit tests, 13 Streamlit UAT tests) with a **100% pass rate in 32.4s**.
-  7. Authored `docs/MOBILE_AND_TAB_VIEW_GUIDE.md` and compiled `docs/MOBILE_AND_TAB_VIEW_GUIDE.docx`.
-- **Session #29 Accomplishments:**
-  1. Deployed 4 specialized subagent auditors (Security, Core Pipeline, Frontend, Test/CI) conducting a full-platform audit across all modules and dependencies.
-  2. Verified 100% Zero-Leak security: zero API keys or secrets in source code, `.env` strictly ignored, and transient key lifecycle verified.
-  3. Anonymized `reference/candidate_evaluation_report.html` to synthetic demo persona ("Priya Sharma", "DM-DEMO-2026") and added `reference/` to `.gitignore`.
-  4. Sanitized local user filesystem paths in `docs/PROJECT_LOG.md` to `%USERPROFILE%`, converted absolute `file:///` URLs to relative links, and updated `.env.example` to `GEMINI_MODEL=gemini-2.5-flash`.
-  5. Hardened core agent pipeline: fixed Stage 3 candidate slice length-descending sorting in `agents/base_agent.py`, supported dictionary/string challenge objects in `agents/voice_interview_agent.py`, added per-agent `GeminiClient` instantiation in `orchestrator/orchestrator.py`, and enhanced `_execute_with_resilience` in `utils/gemini_client.py` with 503/500/network error retries and model cascade fallback.
-  6. Polished frontend UI/UX: fixed Step 6 curriculum regeneration crash in `frontend/app.py`, guarded checkbox set removal, replaced `window.blur` with `document.visibilitychange` in `exam_timer.html` to prevent false positive tab-blur warnings on MCQ clicks, added SVG icons for `code`, `user`, and `clipboard` in `frontend/components/icons.py`, and scoped 50% tablet metric wrapping and mobile checkbox protection in `theme.py` and `neumorphism.css`.
-  7. Modernized CI/CD: added Python 3.12 to `.github/workflows/ci.yml` build matrix alongside 3.10 and 3.11 with system `ffmpeg` installation, and cleaned 848 orphaned local session files from `data/sessions/`.
-  8. Verified 100% test pass rate across all **108 tests** in 33.2s with zero failures, zero errors, and zero warnings.
-
-### Session #30 Knowledge Transfer: Mobile Viewport Experience Overhaul
-1. **Executive 2x2 Metric Grids:** 4-column decks (`st.columns(4)`) in simulated mobile view (`📱 Mobile View (390px)`) and small screens wrap cleanly into an executive 2x2 grid (`min-width: calc(50% - 6px)`), cutting vertical screen scroll by 50% and preventing cramped 4-card single vertical stacks.
-2. **Physical Phone Frame Conditioning:** The preview phone notch and border styling in `frontend/styles/theme.py` is conditioned with `@media (min-width: 601px)`. On real smartphones (`<= 600px`), the app renders edge-to-edge naturally without artificial nested frames.
-3. **Responsive Table Momentum Scrolling:** All primary data tables across Step 2 (Requirements Matrix), Step 3 (Question Bank), and Step 5 (Topic Accuracy & Unified Readiness) are wrapped in `.neuro-table-responsive` with `min-width: 560px` and custom sleek scrollbars, preventing multi-column squishing on 390px screens.
-4. **Touch Ergonomics:** Radio option groups wrap as touch pills (`gap: 8px; flex-wrap: wrap;`), and tab bars support smooth horizontal touch scrolling.
-5. **Zero Test Regressions:** All 108 automated unit and UAT tests verified passing (100% pass rate in 14.4s).
-
-### Why We Stopped
-1. **Scope Realization:** Mobile view experience optimization, responsive grid enhancement, table overflow remediation, and frame conditioning are fully implemented and verified.
-2. **Quality Verification:** 100% test pass rate across all 108 tests in 14.4s with zero regressions.
-3. **Documentation Parity:** Reached the scheduled documentation synchronization checkpoint to align `.md` and `.docx` manuals before pushing changes to GitHub.
+- ReportLab vector export via `PDFDossierExporter.generate_dossier_pdf` and `generate_fit_report_pdf`.
+- State lookup uses fallback chains: `resume_data` or `profile`, `jd_data` or `jd_analysis`, `fit_data` or `fit_report`. Every lookup is guarded with `(state.get(x) or {})`.
+- Export via `POST /api/export/pdf`. Latency SLA: under 800 ms (non-functional test).
 
 ---
 
-## 9. Future Project Plan (Roadmap for Phases 26–29)
-- **Phase 26: University LMS Integration (Canvas / Moodle / Blackboard):**
-  - Implement LTI 1.3 protocol and OAuth 2.0 authentication.
-  - Automatic student roster synchronization and gradebook passback.
-- **Phase 27: Real-Time WebRTC Audio Streaming with Live Sentiment Waveforms:**
-  - Full-duplex low-latency audio streaming for synchronous vocal interactions.
-  - Real-time vocal pitch variation, stress indicators, and confidence heatmaps.
-- **Phase 28: Automated Corporate Recruiter Dispatch & ATS Webhooks:**
-  - Automated webhook integration with Greenhouse, Lever, and Workday.
-  - One-click batch dispatch of candidate PDF dossiers to corporate hiring partners.
-- **Phase 29: Fine-Tuned Domain LLM Adapters for Specialized Verticals:**
-  - LoRA / PEFT adapters fine-tuned on quantitative finance, clinical research, and patent law interview rubrics.
+## 8. Voice, Timer and Proctoring (Shipped UI)
+
+- **Speech-to-text and TTS:** browser-native Web Speech API and `speechSynthesis`. No paid speech API.
+- **Server-side helpers:** `sidecar/directml/whisper_stt.py` (WPM, fillers, STAR); `utils/speech_analytics.py` (disfluencies, TTR, STAR order, active vs passive voice); `utils/domain_vocabulary.py` (120+ business and tech terms with phonetic repair).
+- **Exam timer:** 30-minute countdown. Proctoring uses `document.visibilitychange` (the earlier `window.blur` handler produced false positives when candidates clicked options). Auto-submit at 00:00.
+- **Option shuffle:** deterministic per session. The stripping rule `opt.replace(/^[A-D]\)\s*/i, "")` removes duplicate letter prefixes.
 
 ---
 
-## 10. Instructions for Next AI Session / Developer (Where to Start)
-1. **GitHub Remote & Streamlit Cloud Verification:**
-   - Confirm GitHub Actions CI status on `Hello-Nitish/Interview_IQ` across Python 3.10, 3.11, and 3.12.
-   - Confirm application status on [share.streamlit.io](https://share.streamlit.io) for `Hello-Nitish/Interview_IQ` with `main` branch and `streamlit_app.py`.
-   - Access the live application URL (e.g. `https://interview-iq.streamlit.app`).
-2. **Local Development Launch:**
-   - Run:
-     ```powershell
-     .\.venv\Scripts\python.exe -m streamlit run frontend/app.py
-     ```
-3. **Test Viewport Modes in Sidebar:**
-   - In sidebar under "VIEWPORT MODE", toggle between:
-     - `📱 Mobile View (390px)`: Verify centered smartphone frame, single-column stacked elements, 2x2 metric decks, touch pill radios, and touch-scrollable tables.
-     - `📟 Tablet View (820px)`: Verify centered tablet frame with 2-column wrapping on metric cards and inline checkboxes.
-     - `🖥️ Auto (Responsive)`: Resize browser window to observe natural fluid layout.
-4. **Onboarding Gatekeeper & Key Validation:**
-   - Supply a valid Google Gemini API Key on Step 1 and click **Validate & Activate Key**. The system auto-detects `gemini-2.5-flash` or the best available cascade model with zero 404 errors.
-5. **Run Automated Test Suite:**
-   - Verify pipeline health by running:
-     ```powershell
-     .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
-     ```
-   - Confirm all 108 tests pass (100% pass rate).
-6. **Begin Next Development:**
-   - Select **Phase 26** (LMS Integration) or **Phase 27** (WebRTC Voice Waveforms) to commence the next development cycle.
+## 9. Design System and Motion
 
+- **Theme:** white corporate enterprise palette. Canvas `#F8FAFC`, cards `#FFFFFF`, hairline borders `#E2E8F0`, ink `#0F172A`, sapphire `#1E40AF` / `#2563EB`. Typography: Inter for UI, JetBrains Mono for numerals and telemetry (tabular figures).
+- **Layout:** left corporate sidebar (`w-72`, `Ctrl+B` toggle) with the six-stage workflow and saved sessions; top utility header with breadcrumb, a telemetry chip (`DirectML (GPU)` or `CPU Engine`) and export menu; command palette (`Ctrl+K`).
+- **Motion (Emil Kowalski principles, commit `0baceca`):** `--ease-out: cubic-bezier(0.23,1,0.32,1)`, `--ease-in-out`, `--ease-spring`; durations ≤ 250 ms; only `transform` and `opacity` are animated; `prefers-reduced-motion` guard. Keyframes include `stepPageEnter`, `modalScaleIn`, `checkPop`, `tilePulse`.
+- **Accessibility target:** WCAG 2.5.5 touch targets (≥ 44 px) and WCAG AAA text contrast on the white theme.
+
+---
+
+## 10. Next Phase, Open Blockers and Where to Start
+
+### 10.1 Open Blockers (resolve before the next phase)
+1. **Two frontends share one output folder.** `frontend/vite.config.ts` sets `build.outDir = 'dist'` with `emptyOutDir: true`. Running `npm run build` in `frontend/` would delete the shipped `frontend/dist/index.html` that the sidecar and `launch.bat` serve, and `main.go` embeds the same folder. **Decision needed:** keep the vanilla `dist/index.html` as the canonical UI until the React port reaches parity (recommended), or move the React build to its own folder and update `main.go` and `vite.config.ts`.
+2. **React frontend is unverified here.** `frontend/node_modules` is absent, so `frontend/src` has not been built or tested in this environment. `tests/test_desktop_wails_stack.py` checks file presence and config only.
+3. **Legacy Streamlit files are gone from the working tree.** Session #28 deleted them, and no `archive/` folder exists. Recover them from git history (`9503e49` and earlier) if needed. Older KT text that says they were archived in `archive/streamlit_legacy/` is out of date.
+4. **DOCX reading order (defect O1): fixed 2026-12-04.** `utils/document_parser.py::_extract_docx` now walks the body in document order. Regression tests: `TestR15DocxReadingOrder`.
+5. **Offline demo fallback (defect O3, medium).** `frontend/dist/index.html` still shows a fixed demo candidate when the sidecar is unreachable. Decision needed: show an error state, or keep demo data clearly labelled.
+6. **Token mode, Go shell side.** The sidecar injects `window.IQ_API_TOKEN` and the UI sends it. The Wails shell still needs to set the same value on DOM ready. Go toolchain not verified in this environment.
+
+### 10.2 Next Phase: Input Trust and ATS Analysis (Phases A–E)
+**Status:** Planned. Not started. Full research, gap analysis and plan: `docs/ATS_RESEARCH_AND_NEXT_PHASE.md`.
+
+**Note on the dropped phase:** the earlier LMS integration plan (LTI 1.3, Canvas / Moodle / Blackboard) was dropped on 2026-12-04. InterviewIQ is an unofficial student-built application and the user decided against institutional LMS integration. No LTI code was written.
+
+**Goal:** make the uploaded document and the analysis trustworthy first, then add explainable keyword analysis and qualitative review.
+
+**Work items (in order):**
+1. **Phase A, input trust:** DOCX reading order is done (blocker 4); still to do: show a "what the parser sees" preview after upload; detect scanned PDFs with no text layer; add layout risk checks (multi-column, tables, header-only content).
+2. **Phase B, keyword analysis:** curated synonym and variant table for skills and degrees (with light stemming); keyword coverage report that cites where each keyword was found; keep the 0.45/0.55 composite and the technical-match formula unchanged.
+3. **Phase C, qualitative review:** deterministic bullet checks (measurable outcome, action verb) before LLM suggestions; every rewrite must cite its source bullet; interview probes tied to the coverage gaps.
+4. **Phase D, measurement:** a labelled set of 20–30 anonymised resumes and JDs; report section, skill, degree and name accuracy per release; property tests if the user approves the dev dependency.
+5. **Phase E, data handling:** retention setting and delete-session action for stored resumes and JDs. Encryption at rest is a separate decision.
+
+**Done when:** DOCX fixture tests pass, the parser preview is visible in the UI, the coverage report is shown next to the fit score, and the labelled-set metrics are recorded. All existing tests must still pass (151 at the time of writing). Scoring tests must not change.
+
+### 10.3 Later Phases (unchanged scope)
+- **Phase 28:** Real-time WebRTC audio with live sentiment waveforms. The React `AudioRecorder.tsx` canvas is a possible starting point, but it is not wired to the shipped UI.
+- **Phase 29:** ATS webhooks (Greenhouse, Lever, Workday) and batch PDF dispatch.
+- **Backlog (unnumbered):** LoRA/PEFT domain adapters (quantitative finance, clinical research, corporate law rubrics).
+
+### 10.4 Where to Start (for the next developer or AI session)
+1. Read `docs/PROJECT_STATUS.md` (current state) and Section 10.1 above.
+2. Confirm the environment: `.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"`. Expect 151 OK.
+3. Launch: double-click `launch.bat` in the project root.
+4. Ask the user for the blocker 10.1.1 decision (frontend ownership), then start Phase A of 10.2.
+
+---
+
+## 11. Development Workflow and Tooling
+
+- **Tooling change:** the project was previously developed in an Antigravity AI pair-programming setup. Development now runs in **Claude Code** (Anthropic's CLI and the Claude desktop app's Code tab). Older log entries that name Antigravity are kept as written, for history.
+- **Skills used in logs:** `/sop` (phased test, optimize, and release process), `/designer` (UI/UX direction), `/browser` (design research), `/multi-agent-basic` (parallel subagent audits), `/testing`, `/security`.
+- **Verification rule:** every session must end with the test suite run and its output recorded (the "Iron Law" gate).
+- **Git:** `main` tracks `origin/main` on `Hello-Nitish/Interview_IQ`. Secrets must never be committed. History was rewritten once (soft reset to `9503e49`) to remove a leaked key.
+- **Documentation rule:** every change updates `docs/` (`.md`), and `scripts/build_docs_and_docx.py` regenerates the `.docx` files.
+
+---
+
+## 12. Security and Privacy
+- No API key, GCP credential, or candidate PII is in the code, git history, or docs (checked 2026-11-22; this rewrite added no secrets).
+- `.env` is git-ignored. `.env.example` holds placeholders only (`GEMINI_MODEL=gemini-2.5-flash`).
+- Sidecar auth: per-run bearer token from the Go supervisor. All `/api/*` routes are protected.
+- Uploaded resumes and JDs are parsed in memory. Nothing is written to disk.
+- Developer attribution appears in the UI and README: "Developed by your frd Nitish and Jeevana".
+
+---
+
+## 13. Known Documentation Debt
+- `docs/PROJECT_LOG.md` has duplicate session numbers (#10, #13, #26, #28 each appear more than once). Entries are kept as written; the newest entries are at the bottom.
+- The older pre-desktop KT sections (Streamlit gatekeeper, `st.stop()`, `frontend/components/*.html`) were replaced in this rewrite. Those details live in `PROJECT_LOG.md` history.
+- Test counts in older logs (41, 66, 79, 87, 108, 111) are historical. The current count is 115.

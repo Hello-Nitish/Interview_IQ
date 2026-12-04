@@ -1594,15 +1594,73 @@ Executed the complete user-mandated Multi-Agent Orchestration Framework:
 
 ---
 
+---
+
+## Session #32 — 2026-11-22 to 2026-11-23 (Test Matrix Follow-up, Document Ingestion, Motion, Performance) and KT Migration to Claude Code (2026-12-04)
+- **Session Focus:** Record the post-Session #28 work that was committed but not logged, then update all KT files for the move from Antigravity to Claude Code.
+- **Commits recorded:**
+  1. `b008284` — Functional and non-functional matrix (`tests/test_functional_matrix.py`, `tests/test_non_functional.py`); orchestrator step methods; `toggle_curriculum_task`; `get_connection()` closes handles; PDF state fallbacks.
+  2. `d608c85` — `/favicon.ico` returns 204 with an SVG data-URI fallback.
+  3. `cdaa1fe` — PDF and DOCX ingestion: `utils/document_parser.py` (pdfplumber → pypdfium2 → pdfminer; python-docx; in-memory only), `POST /api/parse/document`, resume and JD dropzones.
+  4. `0baceca` — Emil Kowalski motion system (easing tokens, step and modal motion, `prefers-reduced-motion`).
+  5. `429ace9` — Performance pass: removed `utils/pdf_parser.py` (superseded by `document_parser.py`); removed unused imports; added `idx_snapshots_session` and `idx_snapshots_updated`.
+- **Verification (2026-12-04):** `unittest discover -s tests` → `Ran 115 tests in 4.906s — OK`.
+- **Documentation work:**
+  1. Rewrote `docs/KT_DOCUMENT.md` for the desktop stack. The old version still described Streamlit as the frontend.
+  2. Rewrote `docs/PROJECT_STATUS.md`: phase matrix now covers Phases 0–36 plus backlog; added Phase 26 as next; phases 33–36 assigned to the commits above.
+  3. Replaced "Engineering Pair Programming with Antigravity AI" with Claude Code in `docs/GITHUB_DEPLOYMENT_AND_PUSH_STRATEGY.md` and `docs/MOBILE_AND_TAB_VIEW_GUIDE.md`.
+- **Findings (open):**
+  1. `frontend/vite.config.ts` sets `build.outDir = 'dist'` with `emptyOutDir: true`. This collides with the shipped `frontend/dist/index.html` and the `go:embed` in `main.go`. A React build would delete the shipped UI. Decision pending.
+  2. `frontend/node_modules` is absent, so the React scaffold has not been built in this environment.
+  3. `archive/` does not exist. Earlier text saying the Streamlit code was archived there was wrong; the files were deleted in Session #28 and can be recovered from git history.
+- **Next Phase:** Phase 26, University LMS Integration (LTI 1.3). Planned, not started. Full plan in `docs/KT_DOCUMENT.md` Section 10.2.
+
+---
+
+## Session #33 — 2026-12-04 (UAT, Security and Bug Pass; ATS Research; LMS Phase Dropped)
+- **Session Focus:** Complete UAT with the testing skill, fix confirmed defects, research ATS resume parsers and analyzers, and set the next phase. The LMS (LTI 1.3) phase was dropped at the user's request: InterviewIQ is an unofficial student-built application.
+- **Defects fixed (regression file `tests/test_uat_regression.py`, R1–R15):**
+  1. Test runs wrote into the real database. `tests/_isolation.py` points the suite at a temp database and session folder (17 test files import it).
+  2. CORS allowed any origin. Now local origins only.
+  3. No upload cap. 10 MB decoded limit, 413 response.
+  4. `/api/sessions` returned every row (480 KB). Pagination `limit` / `offset`, default 50.
+  5. JD role could be a skills line. Label-first extraction.
+  6. Resume name often "Candidate". Header-line name heuristic.
+  7. `launch.bat` killed any process on port 8000. `scripts/free_port.ps1` stops only `sidecar.server` processes.
+  8. Stored XSS through candidate name and role. `escapeHtml` / `safeUrl` at every sink.
+  9. Token mode: UI never sent the bearer token. Sidecar injects `window.IQ_API_TOKEN`; UI sends `Authorization`.
+  10. Stray `</div>` closed step 1 early and blanked the main column. Removed; tag-balance test added.
+  11. Offline fit fabricated a baseline matrix, candidate IDs and partial matches; substring matching matched single letters. Rewritten to evidence-only (`agents/fit_analyzer.py::_generate_failsafe_fit`).
+  12. Fit panel read fields the API never returns and fell back to a fixed candidate name and an 85% score. Now derived from `requirements_matrix`.
+  13. Offline JD parser returned a fixed requirement list not in the JD. Now read only from the JD's own Mandatory / Preferred sections.
+  14. Offline resume parser missed skills the candidate listed inline. Now read from skills sections and `Skills:` lines.
+  15. DOCX reading order: `utils/document_parser.py::_extract_docx` appended table rows after all paragraphs. Now walks the body in document order; merged cells emitted once (`TestR15DocxReadingOrder`).
+- **New shared helper:** `utils/heuristic_extractors.py` (evidence-only extraction for the failsafe paths).
+- **Verification (2026-12-04):** `unittest discover -s tests -p "test_*.py"` → `Ran 151 tests — OK`. Browser check of the fit panel on the sidecar: 4 / 5 mandatory, 80%, lists correct.
+- **Research:** `docs/ATS_RESEARCH_AND_NEXT_PHASE.md` covers how ATS parse and match resumes, what Jobscan and Resume Worded score, the project's current gaps, and the next-phase plan (Phases A–E).
+- **Open findings:**
+  1. DOCX reading order: fixed (item 15 above).
+  2. `frontend/dist` ownership (vite `emptyOutDir`). Decision pending.
+  3. Demo fallback in `frontend/dist/index.html` shows a fixed candidate when the sidecar is unreachable. Decision pending.
+  4. Scanned PDFs return a generic failure instead of a clear message.
+  5. Not browser-tested yet: 30-MCQ exam, curriculum persistence, PDF export, Ctrl+K, Ctrl+B, 390 px layout, dropzone.
+  6. Old `data/interviewiq.db` holds 1,598 sessions, some from earlier test runs. Not purged; needs the user's approval.
+- **Not committed.** Changes are in the working tree on `main`.
+- **Next Phase:** Input Trust & ATS Analysis (Phases A–E). Plan in `docs/KT_DOCUMENT.md` Section 10.2.
+
+---
+
 ## Where to Resume Next (Instructions for Next AI Session / Developer)
-1. **Desktop Launch & Run:**
+1. **Read the KT:** `docs/KT_DOCUMENT.md` Sections 10 (next phase and blockers) and 11 (tooling).
+2. **Desktop Launch & Run:**
    - Double-click `launch.bat` in the project root to launch the application.
-2. **Verify Automated Test Suite Health:**
+3. **Verify Automated Test Suite Health:**
    - Execute:
      ```powershell
      .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
      ```
-   - Confirm all 111 tests pass with zero failures.
+   - Confirm all 151 tests pass with zero failures.
+4. **Before the next phase:** get the frontend-ownership decision (KT Section 10.1, blocker 1), then continue Phase A (parser preview, scanned-PDF detection, layout checks).
 
 
 

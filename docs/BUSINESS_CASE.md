@@ -115,8 +115,8 @@ All 25 phases of core functionality, executive UI, multimodal voice simulation, 
 4. **Documentation Synchronization:** Paused to log all architectural decisions, business metrics, and knowledge transfer content across both Markdown (`.md`) and Word (`.docx`) formats in `/docs`.
 
 ### Future Project Plan (Roadmap for Next Phases)
-- **Phase 26: University LMS Integration (Canvas / Moodle / Blackboard):**
-  - Implement LTI 1.3 / OAuth 2.0 protocol integration to sync student rosters and export placement readiness scores directly into university gradebooks.
+- **Phase 26: Input Trust & ATS Analysis (next):**
+  - Trustworthy resume parsing (DOCX reading order, parser preview), explainable keyword coverage, and source-cited qualitative review. University LMS integration was dropped on 2026-12-04. See `docs/ATS_RESEARCH_AND_NEXT_PHASE.md`.
 - **Phase 27: Real-Time WebRTC Audio Streaming with Live Sentiment Waveforms:**
   - Enhance the voice simulator with full-duplex low-latency audio streaming and real-time vocal pitch and stress heatmaps.
 - **Phase 28: Automated Corporate Recruiter Dispatch & ATS Webhooks:**
@@ -132,4 +132,4 @@ All 25 phases of core functionality, executive UI, multimodal voice simulation, 
    - Option 2: Click *"🚀 Load Demo: Complete Pipeline (~35s)"* or upload files and run *"🚀 Perform Complete Analysis (Start till End)"*.
 4. Inspect the new *"Multi-Agent Quality Verified: XX% • Enterprise Depth"* badge in Step 2.
 5. Run automated test suite: `.\.venv\Scripts\python.exe -m unittest discover tests` (98 tests passing in 229s).
-6. Proceed to **Phase 26** (University LMS Integration) or **Phase 27** (WebRTC Voice Waveforms).
+6. Proceed to **Phase 26** (Input Trust & ATS Analysis) or **Phase 27** (WebRTC Voice Waveforms).
