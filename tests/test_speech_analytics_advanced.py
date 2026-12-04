@@ -4,6 +4,7 @@ Verifies disfluency categorization, stutter detection, TTR lexical diversity,
 chronological STAR sequence, active/passive voice, and acoustic signal inspection.
 """
 
+import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
 import unittest
 import io
 import wave

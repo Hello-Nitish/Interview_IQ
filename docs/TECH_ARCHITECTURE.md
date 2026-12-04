@@ -288,8 +288,8 @@ All core pipeline steps (Steps 1 through 6), comprehensive code optimizations, G
 3. **Documentation Synchronization:** Paused to synchronize all technical architecture, project logs, business case, and KT documents across both Markdown (`.md`) and Word (`.docx`) formats.
 
 ### Future Project Plan (Roadmap for Next Phases)
-- **Phase 26: University LMS Integration (Canvas / Moodle / Blackboard):**
-  - Implement LTI 1.3 / OAuth 2.0 protocol integration.
+- **Phase 26: Input Trust & ATS Analysis (next):**
+  - DOCX reading-order fix, parser preview, scanned-PDF detection, synonym table and keyword coverage report. University LMS integration was dropped on 2026-12-04.
   - Automatic roster sync and gradebook passback.
 - **Phase 27: Real-Time WebRTC Audio Streaming with Live Sentiment Waveforms:**
   - Full-duplex low-latency audio streaming for synchronous vocal interactions.
@@ -307,4 +307,4 @@ All core pipeline steps (Steps 1 through 6), comprehensive code optimizations, G
    - Option 1: Click *"⚡ Load Demo: Fit & Question Bank Only (~10s)"*, observe the 5-stage live progress bar, and inspect Step 2 and Step 3.
    - Option 2: Click *"🚀 Load Demo: Complete Pipeline (~35s)"*, observe the 6-stage live progress bar, and inspect Step 4 pre-calibration.
 4. Execute `.\.venv\Scripts\python.exe -m unittest discover tests` to verify all 93 tests.
-5. Commence development on **Phase 26** (LMS Integration) or **Phase 27** (WebRTC Voice Waveforms).
+5. Commence development on **Phase 26** (Input Trust & ATS Analysis) or **Phase 27** (WebRTC Voice Waveforms).

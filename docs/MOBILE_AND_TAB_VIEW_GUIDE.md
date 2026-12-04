@@ -1,7 +1,7 @@
 # Mobile and Tablet View Architecture & User Guide
 **Project:** InterviewIQ — Multi-Agent Digital Transformation Placement Intelligence Platform  
 **Target Environments:** Mobile (<768px), Tablet (768px–1024px), Desktop (>1024px) & Simulated Device Frames  
-**Authors:** Nitish & Jeevana (Engineering Pair Programming with Antigravity AI)  
+**Authors:** Nitish & Jeevana (Engineering Pair Programming with Claude Code)  
 **Classification:** Enterprise Responsive Design, UI/UX Architecture & Knowledge Transfer (KT) Manual  
 **Last Updated:** 2026-09-28  
 

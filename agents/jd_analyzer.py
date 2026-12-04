@@ -1,5 +1,7 @@
 import re
 from agents.base_agent import BaseAgent
+from utils.heuristic_extractors import clean_lines, extract_jd_company, extract_jd_requirements, extract_jd_role, extract_skills
+from agents.resume_reviewer import COMMON_SKILL_CATALOG
 
 class JDAnalyzerAgent(BaseAgent):
     def __init__(self, api_key: str = None):
@@ -49,93 +51,39 @@ Return a JSON object with this exact structure:
 
     def _generate_failsafe_jd(self, jd_text: str = "", error_reason: str = "") -> dict:
         """
-        Deterministic failsafe generator creating structured JD intelligence
-        when LLM extraction or parsing encounters an exception.
+        Offline JD extractor. Requirements, preferred skills and tools come only from the JD's own
+        text. Fields the text does not state (domain knowledge, soft skills, interview priorities)
+        are returned empty rather than filled with a generic list.
         """
-        text = jd_text or ""
-        lines = [line.strip() for line in text.split("\n") if line.strip()]
+        text = (jd_text or "").replace("\ufeff", "")
+        lines = clean_lines(text)
 
-        role_title = "Senior Business / Technical Analyst"
-        company_name = "Target Enterprise"
+        role_title = extract_jd_role(lines, default="Target Role")
+        company_name = extract_jd_company(lines, default="Target Enterprise")
+        mandatory, preferred = extract_jd_requirements(lines)
+        tools = extract_skills(text, COMMON_SKILL_CATALOG)
 
-        # Heuristic role extraction
-        for line in lines[:5]:
-            lower = line.lower()
-            if any(term in lower for term in ["analyst", "engineer", "associate", "consultant", "manager", "specialist"]):
-                role_title = line.split(":")[-1].strip() if ":" in line else line
-                break
+        required_technical = (
+            [{"skill": m["requirement"], "priority": "High", "context": m["context"]} for m in mandatory]
+            + [{"skill": p["requirement"], "priority": "Medium", "context": p["context"]} for p in preferred]
+        )
 
-        # Heuristic company extraction
-        for line in lines[:8]:
-            lower = line.lower()
-            if "company" in lower or "at " in lower or "about " in lower:
-                clean = re.sub(r'(?i)(company|about us|about|at)\s*[:\-]?\s*', '', line).strip()
-                if clean and len(clean) < 50:
-                    company_name = clean
-                    break
+        if mandatory or preferred:
+            reason = error_reason
+        else:
+            reason = "Offline analysis: no requirement or preferred-skills section could be parsed from the job description."
 
         return {
             "role_title": role_title,
             "company_name": company_name,
-            "experience_level": "Mid-Level Professional",
-            "mandatory_skills": [
-                {
-                    "requirement": "Quantitative Problem Solving & Data Analysis",
-                    "context": "Dissecting business problems into structured numerical models and hypotheses."
-                },
-                {
-                    "requirement": "SQL & Relational Database Ingestion",
-                    "context": "Executing performant queries, joins, and aggregates across transactional tables."
-                },
-                {
-                    "requirement": "Financial Modeling & Sensitivity Analysis",
-                    "context": "Constructing scenario forecasting, variance tracking, and DCF/P&L impact models."
-                },
-                {
-                    "requirement": "Executive Presentation & Stakeholder Synthesis",
-                    "context": "Translating technical analyses into actionable C-level strategic summaries."
-                }
-            ],
-            "preferred_skills": [
-                {
-                    "requirement": "Python / R Scripting & Automation",
-                    "context": "Developing automated data pipelines and ETL transformation scripts."
-                },
-                {
-                    "requirement": "Business Intelligence (Power BI / Tableau)",
-                    "context": "Building interactive visual dashboards for cross-departmental telemetry."
-                }
-            ],
-            "required_technical_skills": [
-                {
-                    "skill": "Financial Modeling & Sensitivity Analysis",
-                    "priority": "High",
-                    "context": "Constructing multi-scenario projections and stress-testing assumptions."
-                },
-                {
-                    "skill": "SQL & Relational Analytics",
-                    "priority": "High",
-                    "context": "Designing clean queries to validate source-of-truth data integrity."
-                },
-                {
-                    "skill": "Quantitative Problem Solving",
-                    "priority": "High",
-                    "context": "Applying first-principles thinking to resolve operational trade-offs."
-                },
-                {
-                    "skill": "Process Automation (Python/Excel)",
-                    "priority": "Medium",
-                    "context": "Eliminating repetitive reconciliations via reproducible scripting."
-                }
-            ],
-            "required_tools_and_platforms": ["SQL", "Advanced Excel", "Power BI / Tableau", "Git"],
-            "domain_knowledge": ["Financial Statement Analysis", "Risk Assessment & Mitigation", "Business Process Optimization"],
-            "soft_skills": ["Structured Communication", "Critical Thinking", "Stakeholder Alignment"],
-            "top_interview_priority_areas": [
-                "Rigorous empirical defense of model assumptions and downside risk scenarios.",
-                "Technical query construction, schema optimization, and ledger-grain reconciliation.",
-                "Cross-functional communication under ambiguous operational constraints."
-            ],
+            "experience_level": "Not stated in job description",
+            "mandatory_skills": mandatory,
+            "preferred_skills": preferred,
+            "required_technical_skills": required_technical,
+            "required_tools_and_platforms": tools,
+            "domain_knowledge": [],
+            "soft_skills": [],
+            "top_interview_priority_areas": [],
             "is_failsafe": True,
-            "failsafe_reason": error_reason
+            "failsafe_reason": reason,
         }

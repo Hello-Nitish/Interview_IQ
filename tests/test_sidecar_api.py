@@ -4,6 +4,7 @@ Validates microservice routing, bearer token security, DirectML hardware detecti
 semantic embeddings, and speech analytics engines.
 """
 
+import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
 import asyncio
 import json
 import unittest

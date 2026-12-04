@@ -2,7 +2,7 @@
 **Project:** InterviewIQ — Multi-Agent Digital Transformation Placement Intelligence Platform  
 **Target Repository:** `https://github.com/Hello-Nitish/Interview_IQ.git`  
 **Target Hosting:** Streamlit Community Cloud (`https://interview-iq.streamlit.app`) / Docker / Hugging Face Spaces  
-**Authors:** Nitish & Jeevana (Engineering Pair Programming with Antigravity AI)  
+**Authors:** Nitish & Jeevana (Engineering Pair Programming with Claude Code)  
 **Classification:** Enterprise Engineering Architecture & Knowledge Transfer (KT) Manual  
 **Last Updated:** 2026-09-28  
 

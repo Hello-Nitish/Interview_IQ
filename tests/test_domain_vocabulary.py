@@ -3,6 +3,7 @@ Unit Tests for DomainVocabularyCorrector in InterviewIQ.
 Verifies phonetic confusion correction, acronym collapse, and domain density scoring.
 """
 
+import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
 import unittest
 from utils.domain_vocabulary import DomainVocabularyCorrector
 

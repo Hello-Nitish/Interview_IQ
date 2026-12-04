@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 from agents.resume_reviewer import ResumeReviewerAgent
 from agents.jd_analyzer import JDAnalyzerAgent
 from agents.fit_analyzer import FitAnalyzerAgent
-from agents.question_bank import QuestionBankAgent
+from agents.question_bank import QuestionBankAgent, flatten_question_bank
 from agents.online_test_agent import OnlineTestAgent
 from agents.feedback_agent import FeedbackAgent
 from agents.company_intel_agent import CompanyIntelAgent
@@ -455,6 +455,7 @@ class Orchestrator:
                 self.state["company_intel"] = company_intel
             except Exception:
                 pass
+        qb = flatten_question_bank(qb)
         self.state["question_bank"] = qb
         SessionManager.save_session(self.session_id, self.state)
         return qb

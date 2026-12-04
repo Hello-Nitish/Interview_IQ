@@ -2,7 +2,7 @@ import json, os
 from datetime import datetime
 
 class SessionManager:
-    SESSIONS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'sessions')
+    SESSIONS_DIR = os.environ.get('INTERVIEWIQ_SESSIONS_DIR') or os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'sessions')
 
     @classmethod
     def create_session(cls, candidate_name: str = 'Candidate') -> str:

@@ -1,3 +1,4 @@
+import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
 import unittest
 import os
 import sys
