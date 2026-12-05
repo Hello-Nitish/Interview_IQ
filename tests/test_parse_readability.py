@@ -1,11 +1,15 @@
-"""Tests for utils.parse_readability. Uses synthetic resumes only."""
+"""Tests for utils.parse_readability and its /api/parse/document readability field. Synthetic data only."""
 
+import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
+
+import base64
 import io
 import os
 import unittest
 
 from docx import Document
 
+from test_uat_regression import _asgi
 from utils.parse_readability import analyze_parse_readability
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures", "parse_readability")
@@ -152,6 +156,32 @@ class SyntheticDocxTests(unittest.TestCase):
         paras = ["x"]
         result = analyze_parse_readability(_docx(paras), "tiny.docx")
         self.assertGreaterEqual(result["score"], 0)
+
+
+class ParseEndpointTests(unittest.TestCase):
+    """The parse endpoint returns the readability result next to the extracted text."""
+
+    def test_docx_response_carries_readability_without_duplicate_text(self):
+        payload = base64.b64encode(_read_fixture("jordan_single_column.docx")).decode("ascii")
+        status, _, data = _asgi("POST", "/api/parse/document",
+                                body={"filename": "jordan_single_column.docx",
+                                      "file_base64": payload, "doc_type": "resume"})
+        self.assertEqual(status, 200)
+        self.assertIn("Jordan Testwell", data["text"])
+        readability = data["readability"]
+        self.assertEqual(readability["score"], 100)
+        self.assertEqual(readability["band"], "reads_cleanly")
+        self.assertNotIn("extracted", readability)
+
+    def test_two_column_pdf_response_flags_column_order(self):
+        payload = base64.b64encode(_read_fixture("jordan_two_column.pdf")).decode("ascii")
+        status, _, data = _asgi("POST", "/api/parse/document",
+                                body={"filename": "jordan_two_column.pdf",
+                                      "file_base64": payload, "doc_type": "resume"})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["readability"]["band"], "minor_issues")
+        ids = {f["id"] for f in data["readability"]["findings"]}
+        self.assertIn("column_order", ids)
 
 
 class EdgeTests(unittest.TestCase):

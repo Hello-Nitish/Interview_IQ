@@ -728,6 +728,8 @@
               </button>
             </div>
 
+            <div id="resumeReadability" class="hidden flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700"></div>
+
             <textarea id="resumeInput" rows="11" class="w-full bg-white border border-slate-200 rounded-lg p-3 text-xs font-mono text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition resize-none flex-1 leading-relaxed" placeholder="Or paste plain text / markdown resume here..."></textarea>
           </div>
 
@@ -1596,6 +1598,64 @@
       applyRoleBenchmark(select.value);
     }
 
+    const READABILITY_BANDS = {
+      reads_cleanly: { label: "Reads cleanly", cls: "text-emerald-700 bg-emerald-50 border-emerald-200" },
+      minor_issues: { label: "Minor issues", cls: "text-amber-700 bg-amber-50 border-amber-200" },
+      fix_first: { label: "Fix first", cls: "text-rose-700 bg-rose-50 border-rose-200" },
+    };
+    const READABILITY_SEVERITY = {
+      critical: "text-rose-700", warning: "text-amber-700", info: "text-slate-500",
+    };
+
+    // Renders the parse-readability result for a resume. All values come from the resume file
+    // or from the server, so they are escaped; "What the parser sees" uses textContent.
+    function renderResumeReadability(readability, parsedText) {
+      const panel = document.getElementById("resumeReadability");
+      if (!panel) return;
+      panel.innerHTML = "";
+      if (!readability) { panel.classList.add("hidden"); panel.classList.remove("flex"); return; }
+
+      const band = READABILITY_BANDS[readability.band] || READABILITY_BANDS.fix_first;
+      const header = document.createElement("div");
+      header.className = "flex items-center justify-between gap-2";
+      header.innerHTML = `
+        <span class="font-semibold">Parse check</span>
+        <span class="px-2 py-0.5 rounded border font-mono ${band.cls}">${escapeHtml(band.label)} · ${escapeHtml(readability.score)}/100</span>`;
+      panel.appendChild(header);
+
+      const findings = Array.isArray(readability.findings) ? readability.findings : [];
+      if (findings.length === 0) {
+        const none = document.createElement("p");
+        none.className = "text-slate-500";
+        none.textContent = "No layout or extraction problems found.";
+        panel.appendChild(none);
+      } else {
+        const list = document.createElement("ul");
+        list.className = "flex flex-col gap-1.5";
+        findings.forEach((f) => {
+          const li = document.createElement("li");
+          const sevClass = READABILITY_SEVERITY[f.severity] || "text-slate-500";
+          li.innerHTML = `<span class="font-semibold ${sevClass}">${escapeHtml(f.label)}.</span> ${escapeHtml(f.detail)} <span class="text-slate-500">${escapeHtml(f.fix)}</span>`;
+          list.appendChild(li);
+        });
+        panel.appendChild(list);
+      }
+
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.className = "cursor-pointer font-medium text-blue-700";
+      summary.textContent = "What the parser sees";
+      const pre = document.createElement("pre");
+      pre.className = "mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-slate-700 bg-slate-50 rounded p-2";
+      pre.textContent = parsedText || "";
+      details.appendChild(summary);
+      details.appendChild(pre);
+      panel.appendChild(details);
+
+      panel.classList.remove("hidden");
+      panel.classList.add("flex");
+    }
+
     async function handleDocumentUpload(file, docType) {
       if (!file) return;
       const isResume = docType === "resume";
@@ -1669,6 +1729,7 @@
               const pagesText = data.page_count > 1 ? `${data.page_count} pages, ` : "";
               showBadge(file.name, (data.file_type || ext).replace(".", "").toUpperCase(), `(${pagesText}${words} words)`);
               showToast(`Extracted ${words} words from ${file.name}`, "success");
+              if (isResume) renderResumeReadability(data.readability, data.text);
             } else {
               showToast(data.error || "Failed to extract text from document", "error");
             }
@@ -1700,6 +1761,7 @@
         badge.classList.add("hidden");
         badge.classList.remove("flex");
       }
+      if (isResume) renderResumeReadability(null, "");
       showToast(`Cleared ${isResume ? "Resume" : "Job Description"}`, "info");
     }
 

@@ -111,4 +111,4 @@
    ```
    Expect `Ran 151 tests` and `OK`.
 3. Launch the desktop app by double-clicking `launch.bat` in the project root.
-4. Ask the user for the frontend-ownership decision, then start Phase A of the Input Trust plan.
+4. Frontend ownership is decided: the vanilla UI (`frontend/dist/index.html`) stays canonical until the React port reaches parity. Start Phase A of the Input Trust plan.

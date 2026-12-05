@@ -49,6 +49,7 @@ from utils.api_quota_manager import APIQuotaManager
 from utils.database import DatabaseManager
 from utils.pdf_exporter import PDFDossierExporter
 from utils.document_parser import DocumentParser
+from utils.parse_readability import analyze_parse_readability
 
 # Global token storage
 EXPECTED_BEARER_TOKEN: Optional[str] = None
@@ -454,6 +455,16 @@ async def parse_document(request: Request) -> JSONResponse:
 
     if not parsed.get("success"):
         return JSONResponse(parsed, status_code=422)
+
+    # "What the parser sees": readability findings for the same file. The text is already in
+    # parsed["text"], so the duplicate copy inside the readability result is dropped.
+    try:
+        readability = analyze_parse_readability(file_bytes, filename=filename)
+        readability.pop("extracted", None)
+        parsed["readability"] = readability
+    except Exception as e:  # the check is advisory; never fail the parse because of it
+        logging.getLogger(__name__).warning("Readability check failed: %s", e)
+        parsed["readability"] = None
 
     return JSONResponse(parsed)
 
