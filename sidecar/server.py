@@ -50,6 +50,7 @@ from utils.database import DatabaseManager
 from utils.pdf_exporter import PDFDossierExporter
 from utils.document_parser import DocumentParser
 from utils.parse_readability import analyze_parse_readability
+from utils.keyword_coverage import analyze_keyword_coverage
 
 # Global token storage
 EXPECTED_BEARER_TOKEN: Optional[str] = None
@@ -469,6 +470,29 @@ async def parse_document(request: Request) -> JSONResponse:
     return JSONResponse(parsed)
 
 
+MAX_COVERAGE_CHARS = 200_000  # per text field; keeps the keyword check bounded
+
+
+async def keyword_coverage(request: Request) -> JSONResponse:
+    """Explainable keyword coverage: which JD requirements the resume shows, and where."""
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "A JSON body with resume_text and jd_text is required"}, status_code=400)
+    resume_text = str(body.get("resume_text") or "")
+    jd_text = str(body.get("jd_text") or "")
+    if not resume_text.strip() or not jd_text.strip():
+        return JSONResponse({"error": "resume_text and jd_text are required"}, status_code=400)
+    if len(resume_text) > MAX_COVERAGE_CHARS or len(jd_text) > MAX_COVERAGE_CHARS:
+        return JSONResponse({"error": "Text too long for the keyword check"}, status_code=413)
+
+    return JSONResponse(analyze_keyword_coverage(resume_text, jd_text))
+
+
 async def favicon(request: Request) -> Response:
     return Response(status_code=204)
 
@@ -494,6 +518,7 @@ routes = [
     Route("/api/semantic/similarity", semantic_similarity, methods=["POST"]),
     Route("/api/export/pdf", export_pdf, methods=["POST"]),
     Route("/api/parse/document", parse_document, methods=["POST"]),
+    Route("/api/analysis/keyword-coverage", keyword_coverage, methods=["POST"]),
     Route("/api/sessions", list_sessions, methods=["GET"]),
     Route("/api/sessions/{session_id}", load_session, methods=["GET"]),
 ]
