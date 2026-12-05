@@ -821,6 +821,9 @@
           </div>
         </div>
 
+        <!-- Keyword coverage: deterministic, explainable, not part of the fit score -->
+        <div id="keywordCoveragePanel" class="ent-card p-4 hidden"></div>
+
         <!-- 4 Key Performance Indicator Decks -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
           
@@ -1854,6 +1857,7 @@
       appState.jdAnalysis = null;
       appState.cultureFit = null;
       appState.fitReport = null;
+      appState.keywordCoverage = null;
       appState.questionBank = null;
       appState.onlineTest = null;
       appState.userAnswers = {};
@@ -1931,6 +1935,18 @@
         }).then(r => r.json());
         appState.fitReport = fitRes.fit_report;
 
+        // Deterministic keyword coverage. Advisory: a failure here never blocks the analysis.
+        try {
+          const kwRes = await apiFetch(`${API_BASE}/api/analysis/keyword-coverage`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ resume_text: resume, jd_text: jd }),
+          }).then(r => r.json());
+          appState.keywordCoverage = kwRes.success ? kwRes : null;
+        } catch (_) {
+          appState.keywordCoverage = null;
+        }
+
         showLoading("Synthesizing 100% Checklist-Covered Question Bank...");
         const qbRes = await apiFetch(`${API_BASE}/api/pipeline/question-bank`, {
           method: "POST",
@@ -2007,8 +2023,62 @@
       }
     }
 
+    // Renders the keyword coverage report. Every value comes from the resume or JD, so it is escaped.
+    function renderKeywordCoverage() {
+      const panel = document.getElementById("keywordCoveragePanel");
+      if (!panel) return;
+      const cov = appState.keywordCoverage;
+      if (!cov || !cov.success) {
+        panel.classList.add("hidden");
+        panel.innerHTML = "";
+        return;
+      }
+      const groupHtml = (title, group) => {
+        const rows = (group.keywords || []).map((k) => {
+          const badge = k.status === "found"
+            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+            : k.status === "not_scored"
+              ? "bg-slate-50 text-slate-500 border-slate-200"
+              : "bg-rose-50 text-rose-700 border-rose-200";
+          const label = k.status === "found" ? "Found" : k.status === "not_scored" ? "Not scored" : "Missing";
+          const where = (k.locations || []).map((l) =>
+            `${escapeHtml(l.section)}, line ${escapeHtml(l.line)}: &ldquo;${escapeHtml(l.excerpt)}&rdquo;`
+          ).join("<br>");
+          return `
+            <li class="py-1.5 border-b border-slate-100 last:border-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-medium text-slate-800 min-w-0 truncate">${escapeHtml(k.keyword)}</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${badge}">${label}</span>
+              </div>
+              ${where ? `<div class="text-[11px] text-slate-500 mt-0.5">${where}</div>` : ""}
+            </li>`;
+        }).join("");
+        const pct = group.coverage_pct == null ? "n/a" : `${escapeHtml(group.coverage_pct)}%`;
+        return `
+          <div class="min-w-0">
+            <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono">${escapeHtml(title)} &middot; ${pct} found</div>
+            <ul class="mt-1">${rows || '<li class="text-xs text-slate-400 py-1">No requirements in the job description.</li>'}</ul>
+          </div>`;
+      };
+      const overall = cov.summary.keyword_coverage_pct;
+      panel.innerHTML = `
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <div class="min-w-0">
+            <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono">Keyword Coverage (explainable)</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(cov.summary.note)}</div>
+          </div>
+          <div class="text-sm font-bold font-mono text-slate-800 shrink-0">${overall == null ? "n/a" : `${escapeHtml(overall)}%`}</div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${groupHtml("Mandatory", cov.mandatory)}
+          ${groupHtml("Preferred", cov.preferred)}
+        </div>`;
+      panel.classList.remove("hidden");
+    }
+
     function renderFitReport() {
       renderFitHeaderCards();
+      renderKeywordCoverage();
       const fit = appState.fitReport;
       if (!fit) return;
 
