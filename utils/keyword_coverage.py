@@ -110,8 +110,9 @@ def _resume_lines_with_sections(lines: List[str]) -> List[Dict[str, Any]]:
             current = key
             continue
         if line.isupper() and len(line.split()) <= 4 and len(line) <= 40:
+            # An unrecognised all-caps line closes the current section. It is still searched, because
+            # skill lines are often all caps too ('SQL', 'PYTHON, AWS').
             current = None
-            continue
         out.append({"index": idx, "section": current or "unlabelled", "text": line})
     return out
 
