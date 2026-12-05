@@ -116,6 +116,13 @@ class CoverageReportTests(unittest.TestCase):
         report = analyze_keyword_coverage(resume, jd)
         self.assertEqual(_row(report["mandatory"], "REST APIs")["status"], "missing")
 
+    def test_all_caps_skill_line_is_still_matched(self):
+        # 'SQL' is all caps and short, so the section parser sees it as a heading; it must still match.
+        report = analyze_keyword_coverage("Skills\nSQL, AWS", "Mandatory:\n- SQL")
+        row = _row(report["mandatory"], "SQL")
+        self.assertEqual(row["status"], "found")
+        self.assertEqual(row["locations"][0]["line"], 2)
+
     def test_empty_inputs_fail_cleanly(self):
         self.assertFalse(analyze_keyword_coverage("", JD)["success"])
         self.assertFalse(analyze_keyword_coverage(RESUME, "   ")["success"])
