@@ -3,7 +3,6 @@ import unittest
 import os
 import sys
 import tempfile
-import sqlite3
 
 # Ensure project root is in path
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -27,6 +27,9 @@ if errorlevel 2 (
 )
 
 :: 2. Launch Python DirectML Sidecar in the background
+:: A fresh bearer token for each launch. The sidecar requires it on every /api call and injects it
+:: into the page it serves, so the desktop window works without setup. /health stays public.
+for /f "delims=" %%T in ('powershell -NoProfile -Command "[guid]::NewGuid().ToString('N')"') do set "INTERVIEWIQ_TOKEN=%%T"
 echo [1/3] Starting Python DirectML Sidecar Microservice on port 8000...
 start "InterviewIQ DirectML Sidecar" /min "%PYTHON_EXE%" -m sidecar.server --port 8000
 

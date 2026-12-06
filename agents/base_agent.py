@@ -104,6 +104,3 @@ class BaseAgent:
             f"[{self.name}] Failed to parse valid JSON response after all 6 parsing stages. "
             f"Raw output snippet: {preview!r}"
         )
-
-    def run_text(self, prompt: str) -> str:
-        return self.client.generate_text(prompt, system_instruction=self.system_instruction)

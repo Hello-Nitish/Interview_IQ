@@ -70,18 +70,21 @@ func (a *App) SelectResumeFile() (map[string]interface{}, error) {
 	if selectedFile == "" {
 		return map[string]interface{}{"cancelled": true}, nil
 	}
+	return readResumeFile(selectedFile)
+}
 
-	content := ""
-	data, err := os.ReadFile(selectedFile)
-	if err == nil {
-		content = string(data)
+// readResumeFile loads a chosen file. A read failure is returned to the caller instead of
+// being reported as a successful selection with empty content.
+func readResumeFile(path string) (map[string]interface{}, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("could not read %s: %w", filepath.Base(path), err)
 	}
-
 	return map[string]interface{}{
 		"cancelled": false,
-		"filePath":  selectedFile,
-		"fileName":  filepath.Base(selectedFile),
-		"content":   content,
+		"filePath":  path,
+		"fileName":  filepath.Base(path),
+		"content":   string(data),
 		"size":      len(data),
 	}, nil
 }

@@ -10,12 +10,10 @@ import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation
 import asyncio
 import base64
 import json
-import os
 import unittest
 
 from sidecar import server
 from utils.database import DatabaseManager
-from utils.session_manager import SessionManager
 
 
 class TestFunctionalMatrix(unittest.TestCase):
@@ -283,13 +281,16 @@ class TestFunctionalMatrix(unittest.TestCase):
         curr = data.get("curriculum", {})
         days = curr.get("days", [])
         self.assertEqual(len(days), 7)
+        # Checklist ids follow the UI scheme task_<dayIndex>_<taskIndex>; day 1 must have a task.
+        self.assertTrue(days[0].get("tasks") or days[0].get("activities"))
+        task_id = "task_0_0"
 
         # 2. Toggle Task Checkbox
         sess_id = server.GLOBAL_ORCHESTRATOR.session_id
         status, toggle_res = self._call("POST", "/api/curriculum/toggle-task", {
             "session_id": sess_id,
             "day_number": 1,
-            "task_id": "d1_t1",
+            "task_id": task_id,
             "completed": True,
         })
         self.assertEqual(status, 200)
@@ -297,14 +298,14 @@ class TestFunctionalMatrix(unittest.TestCase):
 
         # Verify task is present in checklist
         plan = DatabaseManager.get_curriculum_plan(sess_id)
-        if plan:
-            self.assertIn("d1_t1", plan.get("checked_items_list", []))
+        self.assertIsNotNone(plan)
+        self.assertIn(task_id, plan.get("checked_items_list", []))
 
         # 3. Untoggle Task Checkbox
         status, toggle_res2 = self._call("POST", "/api/curriculum/toggle-task", {
             "session_id": sess_id,
             "day_number": 1,
-            "task_id": "d1_t1",
+            "task_id": task_id,
             "completed": False,
         })
         self.assertEqual(status, 200)

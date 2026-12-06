@@ -2,7 +2,6 @@ import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation
 import unittest
 import os
 import sys
-import json
 
 # Ensure project root is in path
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

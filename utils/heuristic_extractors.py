@@ -130,6 +130,25 @@ def _heading_key(line: str) -> Optional[str]:
     return None
 
 
+# Single-word ALL-CAPS headings that close a section. Other single caps tokens (SQL, AWS, GCP)
+# are skill content and must stay in the section they appear in.
+_CLOSING_SINGLE_WORD_HEADINGS = frozenset({
+    "hobbies", "interests", "references", "declaration", "awards",
+    "achievements", "publications", "volunteering", "languages",
+})
+
+
+def _closes_section(line: str) -> bool:
+    """True for an unrecognised ALL-CAPS line that acts as a heading (not a single acronym)."""
+    stripped = line.strip()
+    if not stripped or not stripped.isupper() or len(stripped) > 40:
+        return False
+    words = stripped.split()
+    if len(words) >= 2:
+        return len(words) <= 4
+    return stripped.lower() in _CLOSING_SINGLE_WORD_HEADINGS
+
+
 def split_sections(lines: List[str]) -> Dict[str, List[str]]:
     """Groups lines under recognised section headings. Unknown headings start an ignored section."""
     sections: Dict[str, List[str]] = {}
@@ -140,7 +159,7 @@ def split_sections(lines: List[str]) -> Dict[str, List[str]]:
             current = key
             sections.setdefault(current, [])
             continue
-        if line.isupper() and len(line.split()) <= 4 and len(line) <= 40:
+        if _closes_section(line):
             current = None  # an unrecognised ALL-CAPS heading closes the current section
             continue
         if current is not None:

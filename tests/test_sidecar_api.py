@@ -58,7 +58,6 @@ class TestDirectMLSidecar(unittest.TestCase):
         asyncio.run(self.app(scope, receive, send))
 
         status_code = 500
-        headers_out = {}
         body_parts = []
         for msg in sent:
             if msg["type"] == "http.response.start":

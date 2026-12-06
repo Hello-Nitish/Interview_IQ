@@ -8,7 +8,7 @@ with automatic resilient CPU fallback.
 import logging
 import platform
 import sys
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 logger = logging.getLogger("InterviewIQ.DirectML")
 
@@ -107,15 +107,6 @@ class DirectMLEngine:
             "platform": self.platform,
             "details": self.details,
         }
-
-    def get_onnx_execution_providers(self) -> List[Any]:
-        """Returns priority-ordered list of ONNX Runtime execution providers."""
-        if self.directml_available and self.provider == "DmlExecutionProvider":
-            return [
-                ("DmlExecutionProvider", {"device_id": 0}),
-                "CPUExecutionProvider",
-            ]
-        return ["CPUExecutionProvider"]
 
 
 def get_directml_engine() -> DirectMLEngine:

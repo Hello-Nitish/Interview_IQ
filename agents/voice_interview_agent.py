@@ -123,7 +123,7 @@ Return strict JSON:
                     "coaching_tip": "Structure your answer using the STAR method: explicitly state the Task, your individual Action, and the measurable Result."
                 },
                 "is_concluded": len(conversation_history) >= 4,
-                "next_question": f"That provides helpful context. Let's dig deeper: when you executed that solution, what was the primary architectural or operational trade-off you had to make, and what metrics did you use to validate success?",
+                "next_question": "That provides helpful context. Let's dig deeper: when you executed that solution, what was the primary architectural or operational trade-off you had to make, and what metrics did you use to validate success?",
                 "target_dimension": "Trade-off & Impact Quantification",
                 "communication_audit": comm_audit
             }
