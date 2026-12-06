@@ -59,7 +59,6 @@ GLOBAL_ORCHESTRATOR = Orchestrator()
 
 def verify_bearer_auth(request: Request) -> Optional[JSONResponse]:
     """Validates authorization bearer header against runtime token."""
-    global EXPECTED_BEARER_TOKEN
     if not EXPECTED_BEARER_TOKEN:
         return None  # Dev mode without token restriction
 
@@ -72,6 +71,39 @@ def verify_bearer_auth(request: Request) -> Optional[JSONResponse]:
         return JSONResponse({"error": "Forbidden: Invalid Bearer Token"}, status_code=403)
 
     return None
+
+
+MAX_JSON_BYTES = 4 * 1024 * 1024  # JSON request body cap for /api routes (parse route has its own)
+
+
+class RequestBodyError(Exception):
+    """Carries the ready-made error response for a request body that cannot be used."""
+
+    def __init__(self, response: JSONResponse):
+        super().__init__("invalid request body")
+        self.response = response
+
+
+async def read_json_body(request: Request) -> dict:
+    """
+    Returns the JSON object sent in the request body. An empty body is {}.
+    Raises RequestBodyError: 413 for a body over MAX_JSON_BYTES, 400 for malformed JSON or a non-object.
+    """
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_JSON_BYTES:
+        raise RequestBodyError(JSONResponse({"error": "Request body too large"}, status_code=413))
+    raw = await request.body()
+    if len(raw) > MAX_JSON_BYTES:
+        raise RequestBodyError(JSONResponse({"error": "Request body too large"}, status_code=413))
+    if not raw.strip():
+        return {}
+    try:
+        body = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise RequestBodyError(JSONResponse({"error": "Request body must be valid JSON"}, status_code=400))
+    if not isinstance(body, dict):
+        raise RequestBodyError(JSONResponse({"error": "Request body must be a JSON object"}, status_code=400))
+    return body
 
 
 # ----------------------------------------------------------------------
@@ -95,7 +127,10 @@ async def validate_api_key(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    body = await request.json()
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     key = str(body.get("api_key", "")).strip()
     if not key:
         return JSONResponse({"valid": False, "message": "API key cannot be empty"}, status_code=400)
@@ -124,7 +159,10 @@ async def run_onboarding(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    body = await request.json()
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     resume_text = body.get("resume_text", "")
     jd_text = body.get("jd_text", "")
 
@@ -160,7 +198,10 @@ async def run_fit_analysis(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    body = await request.json()
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     profile = body.get("profile") or GLOBAL_ORCHESTRATOR.state.get("profile")
     jd_analysis = body.get("jd_analysis") or GLOBAL_ORCHESTRATOR.state.get("jd_analysis")
 
@@ -179,7 +220,10 @@ async def run_question_bank(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    body = await request.json()
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     jd_analysis = body.get("jd_analysis") or GLOBAL_ORCHESTRATOR.state.get("jd_analysis")
     profile = body.get("profile") or GLOBAL_ORCHESTRATOR.state.get("profile")
     fit_report = body.get("fit_report") or GLOBAL_ORCHESTRATOR.state.get("fit_report")
@@ -202,7 +246,10 @@ async def run_online_test(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    body = await request.json()
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     qb = body.get("question_bank") or GLOBAL_ORCHESTRATOR.state.get("question_bank")
     jd_analysis = body.get("jd_analysis") or GLOBAL_ORCHESTRATOR.state.get("jd_analysis")
 
@@ -224,7 +271,10 @@ async def score_online_test(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    body = await request.json()
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     test_questions = body.get("test_questions")
     if not test_questions and "online_test" in GLOBAL_ORCHESTRATOR.state:
         test_questions = GLOBAL_ORCHESTRATOR.state["online_test"].get("questions", [])
@@ -244,7 +294,10 @@ async def run_feedback(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    body = await request.json()
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     fit_report = body.get("fit_report") or GLOBAL_ORCHESTRATOR.state.get("fit_report") or GLOBAL_ORCHESTRATOR.state.get("fit_data")
     test_results = body.get("test_results") or GLOBAL_ORCHESTRATOR.state.get("test_results")
     name = body.get("candidate_name") or GLOBAL_ORCHESTRATOR.state.get("profile", {}).get("name", "Candidate")
@@ -266,7 +319,10 @@ async def run_curriculum(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    body = await request.json()
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     feedback = body.get("feedback") or GLOBAL_ORCHESTRATOR.state.get("feedback")
     jd_analysis = body.get("jd_analysis") or GLOBAL_ORCHESTRATOR.state.get("jd_analysis") or GLOBAL_ORCHESTRATOR.state.get("jd_data")
 
@@ -287,13 +343,21 @@ async def toggle_curriculum_task(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    body = await request.json()
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     sess_id = body.get("session_id") or GLOBAL_ORCHESTRATOR.session_id
-    day_num = int(body.get("day_number", 1))
+    try:
+        day_num = int(body.get("day_number", 1))
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "day_number must be an integer"}, status_code=400)
     task_id = str(body.get("task_id", ""))
     completed = bool(body.get("completed", False))
 
     res = DatabaseManager.toggle_curriculum_task(sess_id, day_num, task_id, completed)
+    if not res.get("success"):
+        return JSONResponse({"error": res.get("error", "Task not found in this curriculum")}, status_code=404)
     return JSONResponse({"status": "success", "completed": completed, "progress": res})
 
 
@@ -302,7 +366,10 @@ async def transcribe_voice(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    body = await request.json()
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     audio_b64 = body.get("audio_base64", "")
     if not audio_b64:
         return JSONResponse({"error": "audio_base64 is required"}, status_code=400)
@@ -317,7 +384,10 @@ async def semantic_similarity(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    body = await request.json()
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     query = body.get("query", "")
     candidates = body.get("candidates", [])
 
@@ -331,11 +401,16 @@ async def export_pdf(request: Request) -> JSONResponse:
     if auth_err:
         return auth_err
 
-    body = await request.json()
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     doc_type = body.get("type", "fit_report")
 
     if doc_type == "fit_report":
         fit_report = body.get("fit_report") or GLOBAL_ORCHESTRATOR.state.get("fit_report") or GLOBAL_ORCHESTRATOR.state.get("fit_data", {})
+        if not fit_report:
+            return JSONResponse({"error": "No fit report to export. Run the fit analysis first."}, status_code=400)
         cand_name = body.get("candidate_name") or (GLOBAL_ORCHESTRATOR.state.get("profile") or {}).get("name") or "Candidate"
         role_t = body.get("role_title") or (GLOBAL_ORCHESTRATOR.state.get("jd_analysis") or {}).get("role_title") or "Target Role"
         pdf_bytes = PDFDossierExporter.generate_fit_report_pdf(
@@ -344,6 +419,8 @@ async def export_pdf(request: Request) -> JSONResponse:
             role_title=role_t,
         )
     else:
+        if not GLOBAL_ORCHESTRATOR.state:
+            return JSONResponse({"error": "No analysis to export. Run the pipeline first."}, status_code=400)
         combined_state = dict(GLOBAL_ORCHESTRATOR.state)
         if "fit_report" in combined_state and "fit_data" not in combined_state:
             combined_state["fit_data"] = combined_state["fit_report"]
@@ -398,6 +475,7 @@ async def load_session(request: Request) -> JSONResponse:
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024          # decoded document size cap
 MAX_REQUEST_BYTES = 16 * 1024 * 1024         # raw body cap (base64 adds ~33%)
+ALLOWED_DOCUMENT_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 
 
 async def parse_document(request: Request) -> JSONResponse:
@@ -443,6 +521,9 @@ async def parse_document(request: Request) -> JSONResponse:
         except Exception as e:
             return JSONResponse({"error": f"Invalid base64 payload: {str(e)}"}, status_code=400)
 
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in ALLOWED_DOCUMENT_EXTENSIONS:
+        return JSONResponse({"error": "Unsupported file type. Upload a PDF, DOCX, TXT or MD file."}, status_code=415)
     if not file_bytes:
         return JSONResponse({"error": "No file content detected"}, status_code=400)
     if len(file_bytes) > MAX_UPLOAD_BYTES:
@@ -480,9 +561,9 @@ async def keyword_coverage(request: Request) -> JSONResponse:
         return auth_err
 
     try:
-        body = await request.json()
-    except Exception:
-        return JSONResponse({"error": "A JSON body with resume_text and jd_text is required"}, status_code=400)
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
     resume_text = str(body.get("resume_text") or "")
     jd_text = str(body.get("jd_text") or "")
     if not resume_text.strip() or not jd_text.strip():
@@ -575,7 +656,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="InterviewIQ DirectML Sidecar")
     parser.add_argument("--host", default="127.0.0.1", help="Host interface")
     parser.add_argument("--port", type=int, default=8000, help="Port to listen on")
-    parser.add_argument("--token", default=None, help="Cryptographic bearer token")
+    parser.add_argument("--token", default=None,
+                        help="Bearer token. Prefer the INTERVIEWIQ_TOKEN environment variable: argv is visible to other processes.")
     args = parser.parse_args()
 
-    run_server(host=args.host, port=args.port, token=args.token)
+    token = args.token or os.environ.get("INTERVIEWIQ_TOKEN") or None
+    run_server(host=args.host, port=args.port, token=token)

@@ -9,6 +9,15 @@ class CompanyIntelAgent(BaseAgent):
     leadership principles, cultural values, and interview rubrics of hiring companies.
     """
 
+    # Names that identify each curated firm (lowercase, single tokens). Only the firm's own names.
+    CURATED_NAMES: Dict[str, frozenset] = {
+        "amazon": frozenset({"amazon", "aws", "amzn"}),
+        "google": frozenset({"google", "alphabet", "goog"}),
+        "mckinsey": frozenset({"mckinsey"}),
+        "goldmansachs": frozenset({"goldman", "goldmansachs"}),
+        "microsoft": frozenset({"microsoft", "msft", "azure"}),
+    }
+
     CURATED_PROFILES: Dict[str, Dict[str, Any]] = {
         "amazon": {
             "canonical_name": "Amazon",
@@ -292,24 +301,13 @@ class CompanyIntelAgent(BaseAgent):
         if not company_name:
             company_name = "Global Enterprise"
 
-        cleaned_key = re.sub(r'[^a-zA-Z0-9]', '', company_name.lower())
-
-        # Check curated profiles
-        for key, profile in self.CURATED_PROFILES.items():
-            if key in cleaned_key or (len(cleaned_key) >= 4 and cleaned_key in key):
-                return profile
-
-        # Check known aliases
-        if any(w in cleaned_key for w in ["aws", "amzn"]):
-            return self.CURATED_PROFILES["amazon"]
-        if any(w in cleaned_key for w in ["alphabet", "goog"]):
-            return self.CURATED_PROFILES["google"]
-        if any(w in cleaned_key for w in ["bain", "bcg", "kearney", "oliverwyman", "consulting"]):
-            return self.CURATED_PROFILES["mckinsey"]
-        if any(w in cleaned_key for w in ["jpmorgan", "morganstanley", "barclays", "citi", "bank"]):
-            return self.CURATED_PROFILES["goldmansachs"]
-        if any(w in cleaned_key for w in ["msft", "azure"]):
-            return self.CURATED_PROFILES["microsoft"]
+        # Whole-word match against each curated firm's own names only. Substring matching
+        # (and cross-firm aliases such as "bank" -> Goldman or "bcg" -> McKinsey) wrongly
+        # attached other firms' leadership principles to unrelated companies.
+        tokens = set(re.findall(r'[a-z0-9]+', company_name.lower()))
+        for key, names in self.CURATED_NAMES.items():
+            if tokens & names:
+                return self.CURATED_PROFILES[key]
 
         # If not found in curated dictionary, generate grounded company intelligence
         return self._synthesize_dynamic_company_intel(company_name, domain_context)
@@ -392,12 +390,12 @@ Return a valid JSON object with:
             "authentic_behavioral_probes": [
                 {
                     "principle": "Strategic Innovation",
-                    "question": f"Describe a project where you identified an inefficient legacy workflow and architected an innovative digital solution. What was the tangible impact?",
+                    "question": "Describe a project where you identified an inefficient legacy workflow and architected an innovative digital solution. What was the tangible impact?",
                     "evaluation_rubric": "Candidate must quantify efficiency improvement and detail stakeholder adoption strategy."
                 },
                 {
                     "principle": "Accountability & Execution",
-                    "question": f"Tell me about a time when an unforeseen technical bottleneck threatened an enterprise launch date. How did you triage and deliver?",
+                    "question": "Tell me about a time when an unforeseen technical bottleneck threatened an enterprise launch date. How did you triage and deliver?",
                     "evaluation_rubric": "Assesses risk mitigation, root-cause diagnostics, and transparent stakeholder communication."
                 },
                 {

@@ -7,10 +7,9 @@ import os
 import re
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
-from docx.oxml import OxmlElement, parse_xml
-from docx.oxml.ns import nsdecls, qn
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.oxml import parse_xml
+from docx.oxml.ns import nsdecls
 
 DOCS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs")
 
@@ -56,7 +55,7 @@ def set_table_borders(table, color="CBD5E1"):
         ''')
         tblPr[0].append(borders)
 
-def add_inline_formatted_text(paragraph, text, base_font_size=10.5, is_bullet=False):
+def add_inline_formatted_text(paragraph, text, base_font_size=10.5):
     # Regex splits on bold (**text**), inline code (`code`), or italic (*text*)
     tokens = re.split(r'(\*\*.*?\*\*|`.*?`|\*.*?\*)', text)
     for token in tokens:
@@ -272,7 +271,7 @@ def convert_md_to_docx(md_path, docx_path):
             p = doc.add_paragraph(style='List Bullet')
             p.paragraph_format.space_before = Pt(1)
             p.paragraph_format.space_after = Pt(2)
-            add_inline_formatted_text(p, item_text, base_font_size=10.5, is_bullet=True)
+            add_inline_formatted_text(p, item_text, base_font_size=10.5)
             i += 1
             continue
 

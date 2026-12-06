@@ -74,7 +74,7 @@ class DirectMLSpeechEngine:
             "hardware_acceleration": self.engine.get_device_info()["device_name"],
         }
 
-    def transcribe_audio_bytes(self, audio_bytes: bytes, mime_type: str = "audio/wav") -> Dict[str, Any]:
+    def transcribe_audio_bytes(self, audio_bytes: bytes) -> Dict[str, Any]:
         """
         Transcribes audio bytes using SpeechRecognition or DirectML.
         Returns transcript and speech analytics dictionary.

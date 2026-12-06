@@ -714,7 +714,7 @@
                 <span class="text-xs font-semibold text-slate-700">Click to upload Resume (.pdf, .docx, .txt) or drop here</span>
                 <span class="text-[10px] text-slate-400 mt-0.5">Automated deep text extraction with zero data leakage</span>
               </div>
-              <input type="file" id="resumeFileInput" accept=".pdf,.docx,.doc,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'resume')" />
+              <input type="file" id="resumeFileInput" accept=".pdf,.docx,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'resume')" />
             </div>
 
             <div id="resumeFileBadge" class="hidden items-center justify-between px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-800">
@@ -752,7 +752,7 @@
                 <span class="text-xs font-semibold text-slate-700">Click to upload JD (.pdf, .docx, .txt) or drop here</span>
                 <span class="text-[10px] text-slate-400 mt-0.5">Automated role benchmarks and mandatory skill extraction</span>
               </div>
-              <input type="file" id="jdFileInput" accept=".pdf,.docx,.doc,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'jd')" />
+              <input type="file" id="jdFileInput" accept=".pdf,.docx,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'jd')" />
             </div>
 
             <div id="jdFileBadge" class="hidden items-center justify-between px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-800">
@@ -1768,11 +1768,6 @@
       showToast(`Cleared ${isResume ? "Resume" : "Job Description"}`, "info");
     }
 
-    function handleResumeFileUpload(e) {
-      const file = e.target.files ? e.target.files[0] : null;
-      if (file) handleDocumentUpload(file, "resume");
-    }
-
     function initDragAndDrop() {
       setupDropzone("resumeDropzone", "resume");
       setupDropzone("jdDropzone", "jd");
@@ -2604,7 +2599,7 @@
       days.forEach((day, dIdx) => {
         const dayCard = document.createElement("div");
         dayCard.className = "ent-card p-5 space-y-3";
-        const tasks = day.tasks || day.modules || [];
+        const tasks = day.tasks || day.modules || day.activities || [];
 
         dayCard.innerHTML = `
           <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -2657,7 +2652,7 @@
       }
 
       try {
-        await apiFetch(`${API_BASE}/api/curriculum/toggle-task`, {
+        const res = await apiFetch(`${API_BASE}/api/curriculum/toggle-task`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -2667,9 +2662,19 @@
             completed: isChecked,
           }),
         });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || `Progress not saved (HTTP ${res.status})`);
+        }
         updateCurriculumProgress();
         showToast("Progress synchronized to SQLite database", "info");
-      } catch (e) {}
+      } catch (e) {
+        // Roll the row back so the screen matches what the server stored.
+        if (chk) chk.checked = !isChecked;
+        if (row) row.classList.toggle("task-completed", !isChecked);
+        updateCurriculumProgress();
+        showToast(e.message || "Progress not saved", "danger");
+      }
     }
 
     function updateCurriculumProgress() {

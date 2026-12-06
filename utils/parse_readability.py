@@ -22,7 +22,6 @@ Known limits (stated, not hidden):
 import io
 import os
 import re
-import statistics
 from typing import Any, Dict, List, Optional, Tuple
 
 from utils.document_parser import DocumentParser

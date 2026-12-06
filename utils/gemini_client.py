@@ -116,12 +116,6 @@ class GeminiClient:
             return clean_name in cls._BLACKLISTED_MODELS
 
     @classmethod
-    def get_blacklisted_models(cls) -> Set[str]:
-        """Returns a snapshot of currently blacklisted models."""
-        with cls._blacklist_lock:
-            return set(cls._BLACKLISTED_MODELS)
-
-    @classmethod
     def set_active_model(cls, model_name: str) -> None:
         """
         Thread-safely updates the global active model across GeminiClient and APIQuotaManager.
@@ -142,16 +136,6 @@ class GeminiClient:
         """Returns the verified global active model name."""
         with cls._active_model_lock:
             return cls._ACTIVE_MODEL_NAME
-
-    @classmethod
-    def reset_model_registry(cls) -> None:
-        """Resets active, blacklisted, and discovered models (used in test fixtures and key rotations)."""
-        with cls._blacklist_lock:
-            cls._BLACKLISTED_MODELS.clear()
-        with cls._active_model_lock:
-            cls._ACTIVE_MODEL_NAME = None
-        with cls._discovery_lock:
-            cls._DISCOVERED_MODELS = None
 
     @classmethod
     def discover_models(cls, api_key: Optional[str] = None, force_refresh: bool = False) -> List[str]:
@@ -487,6 +471,3 @@ class GeminiClient:
 
     def generate_json(self, prompt: str, system_instruction: str = None) -> str:
         return self._execute_with_resilience(is_json=True, prompt=prompt, system_instruction=system_instruction)
-
-    def generate_text(self, prompt: str, system_instruction: str = None) -> str:
-        return self._execute_with_resilience(is_json=False, prompt=prompt, system_instruction=system_instruction)
