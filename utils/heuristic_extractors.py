@@ -9,7 +9,7 @@ failsafe runs when no API key/quota is available, so its output is shown to real
 """
 
 import re
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 BULLET_PREFIX = re.compile(r"^\s*(?:[-*•·>]+|\d+[.)])\s*")
 MARKDOWN_HEADING = re.compile(r"^\s*#{1,6}\s*")
@@ -216,6 +216,43 @@ def extract_years_of_experience(text: str) -> Optional[int]:
     return max(values) if values else None
 
 
+TITLE_WORDS = ("analyst", "engineer", "associate", "consultant", "manager", "specialist",
+               "architect", "designer", "developer", "scientist", "lead", "director", "intern")
+# A suffix such as 'Senior Software Engineer - Backend' names a specialty, not a company.
+SPECIALTY_WORDS = {"backend", "back-end", "frontend", "front-end", "full stack", "fullstack", "remote",
+                   "hybrid", "onsite", "on-site", "contract", "internship", "full-time", "part-time",
+                   "platform", "infrastructure", "data", "ml", "ai", "payments", "mobile", "ios", "android",
+                   "cloud", "devops", "security", "growth", "analytics", "operations"}
+TITLE_SEPARATOR = re.compile(r"\s+(?:[-\u2013\u2014|@]|at)\s+", re.IGNORECASE)
+
+
+def _has_title_word(text: str) -> bool:
+    low = text.lower()
+    return any(re.search(r"\b" + w + r"s?\b", low) for w in TITLE_WORDS)
+
+
+def split_title_line(line: str) -> Optional[Tuple[str, str]]:
+    """
+    Splits a JD title line into (company, role): 'FinTech Global - Senior Python Engineer',
+    'Senior Data Analyst | Flipkart', 'Data Engineer at Swiggy'. Returns None when the line is not
+    such a pair (no separator, both or neither side look like a role, or the other side is a
+    specialty such as 'Backend').
+    """
+    parts = TITLE_SEPARATOR.split(line.strip(), maxsplit=1)
+    if len(parts) != 2:
+        return None
+    first, second = parts[0].strip(" .:"), parts[1].strip(" .:")
+    if not first or not second:
+        return None
+    first_role, second_role = _has_title_word(first), _has_title_word(second)
+    if first_role == second_role:
+        return None
+    role, company = (first, second) if first_role else (second, first)
+    if company.lower() in SPECIALTY_WORDS or len(company) > 60:
+        return None
+    return company, role
+
+
 def extract_jd_role(lines: List[str], default: str) -> str:
     """Role from an explicit label ('Job Title: ...', 'Role: ...') or an early title-like line."""
     label = re.compile(r"^\s*(?:job\s*title|role|position|title)\s*[:\-]\s*(.+)$", re.IGNORECASE)
@@ -226,13 +263,12 @@ def extract_jd_role(lines: List[str], default: str) -> str:
     skip = re.compile(
         r"^\s*(?:mandatory|preferred|required|nice|skills?|responsibilities|qualifications|tools?|"
         r"technologies|about|location|company|employment)\b", re.IGNORECASE)
-    title_words = ("analyst", "engineer", "associate", "consultant", "manager", "specialist",
-                   "architect", "designer", "developer", "scientist", "lead", "director")
     for line in lines[:3]:
         if skip.match(line) or "," in line or len(line) > 80:
             continue
-        if any(term in line.lower() for term in title_words):
-            return line.rstrip(".").strip()
+        if _has_title_word(line):
+            pair = split_title_line(line)
+            return pair[1] if pair else line.rstrip(".").strip()
     return default
 
 
@@ -242,6 +278,10 @@ def extract_jd_company(lines: List[str], default: str) -> str:
         match = label.match(line)
         if match:
             return match.group(1).strip().rstrip(".")
+    for line in lines[:3]:
+        pair = split_title_line(line) if len(line) <= 80 else None
+        if pair:
+            return pair[0]
     return default
 
 
@@ -302,6 +342,7 @@ def _requirement_items(text: str, whole_line: bool) -> List[str]:
     """
     A bullet or sentence under a requirements heading is one requirement (whole_line=True).
     Inline label content such as 'Requirements: Python, SQL, and AWS' is split into items.
+    Returns (match_text, display_label, min_years): '3+ years of SQL' -> ('SQL', '3+ years of SQL', 3).
     """
     body = strip_bullet(text or "")
     if whole_line:
@@ -310,11 +351,14 @@ def _requirement_items(text: str, whole_line: bool) -> List[str]:
         candidates = [seg for part in _split_top_level(body) for seg in re.split(r"\s+and\s+", part)]
     items = []
     for part in candidates:
+        label = LEADING_CONNECTOR.sub("", part.strip().rstrip(".").strip()).strip()
+        years = YEARS_PREFIX.match(part.strip())
         item = YEARS_PREFIX.sub("", part.strip()).strip().rstrip(".").strip()
         item = LEADING_CONNECTOR.sub("", item).strip()
         limit = 160 if whole_line else 70
         if 2 <= len(item) <= limit and "@" not in item and any(ch.isalpha() for ch in item):
-            items.append(item)
+            min_years = int(re.match(r"\d+", years.group(0)).group(0)) if years else None
+            items.append((item, label, min_years))
     return items
 
 
@@ -331,11 +375,14 @@ def extract_jd_requirements(lines: List[str]):
 
     def add(kind: str, text: str, source: str, whole_line: bool):
         target = mandatory if kind == "mandatory" else preferred
-        for item in _requirement_items(text, whole_line):
+        for item, label, min_years in _requirement_items(text, whole_line):
             key = item.lower()
             if key not in seen[kind]:
                 seen[kind].add(key)
-                target.append({"requirement": item, "context": source[:160]})
+                entry = {"requirement": item, "label": label, "context": source[:160]}
+                if min_years is not None:
+                    entry["min_years"] = min_years
+                target.append(entry)
 
     for line in lines:
         m = MANDATORY_LABEL.match(line)

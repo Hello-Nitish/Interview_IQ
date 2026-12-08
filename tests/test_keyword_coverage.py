@@ -71,8 +71,8 @@ class CoverageReportTests(unittest.TestCase):
         self.report = analyze_keyword_coverage(RESUME, JD)
 
     def test_found_keyword_reports_section_and_line(self):
-        # The JD extractor strips the leading '3+ years of' before the requirement is stored.
-        row = _row(self.report["mandatory"], "SQL experience")
+        # Matching uses 'SQL experience'; the report shows the JD's own wording, years included (N4).
+        row = _row(self.report["mandatory"], "3+ years of SQL experience")
         self.assertEqual(row["status"], "found")
         self.assertEqual(row["locations"][0]["section"], "experience")
         self.assertIn("Structured Query Language", row["locations"][0]["excerpt"])

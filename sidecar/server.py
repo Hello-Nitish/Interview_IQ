@@ -629,6 +629,26 @@ async def serve_index(request: Request) -> Response:
     return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
+API_ROUTES = [r for r in routes if isinstance(r, Route) and r.path.startswith("/api/")]
+
+
+async def api_fallback(request: Request) -> JSONResponse:
+    """
+    Unmatched /api/ requests. Without this, a GET to a POST-only route fell through to the static
+    file mount and returned an HTML 404 instead of 405 Method Not Allowed.
+    """
+    path = request.url.path
+    for route in API_ROUTES:
+        if route.path_regex.match(path):
+            allowed = sorted(m for m in (route.methods or set()) if m != "HEAD")
+            return JSONResponse({"error": f"Method {request.method} not allowed for {route.path}"},
+                                status_code=405, headers={"Allow": ", ".join(allowed)})
+    return JSONResponse({"error": f"Unknown API route: {path}"}, status_code=404)
+
+
+routes.append(Route("/api/{rest:path}", api_fallback,
+                    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]))
+
 if os.path.exists(dist_path):
     routes.append(Route("/", serve_index, methods=["GET"]))
     routes.append(Route("/index.html", serve_index, methods=["GET"]))

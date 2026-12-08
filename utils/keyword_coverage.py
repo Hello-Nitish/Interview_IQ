@@ -122,9 +122,10 @@ def _score_group(items: List[Dict[str, str]], resume_lines: List[Dict[str, Any]]
     rows: List[Dict[str, Any]] = []
     for item in items:
         requirement = item["requirement"]
+        shown = item.get("label") or requirement  # keeps '3+ years of' for the reader; matching uses requirement
         needle = _canonical(_core_tokens(requirement), mapping)
         if not needle:
-            rows.append({"keyword": requirement, "status": "not_scored", "locations": [], "source": item.get("context", "")})
+            rows.append({"keyword": shown, "status": "not_scored", "locations": [], "source": item.get("context", "")})
             continue
         locations = []
         for entry, canon in zip(resume_lines, resume_canon):
@@ -137,7 +138,7 @@ def _score_group(items: List[Dict[str, str]], resume_lines: List[Dict[str, Any]]
                 if len(locations) >= MAX_LOCATIONS:
                     break
         rows.append({
-            "keyword": requirement,
+            "keyword": shown,
             "status": "found" if locations else "missing",
             "locations": locations,
             "source": item.get("context", ""),
