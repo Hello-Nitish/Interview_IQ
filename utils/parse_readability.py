@@ -274,17 +274,32 @@ def _docx_inspection(file_bytes: bytes) -> Dict[str, Any]:
 
 # ---------- main entry ----------
 
-def analyze_parse_readability(file_bytes: bytes, filename: str = "resume.pdf") -> Dict[str, Any]:
-    """Scores how cleanly a resume file's text can be read, with the extracted text for review."""
+def _body_text(text: str, layout: Dict[str, Any]) -> str:
+    """Extracted text without the lines that came from DOCX headers and footers."""
+    skip = set(layout.get("header_lines") or []) | set(layout.get("footer_lines") or [])
+    if not skip:
+        return text
+    return "\n".join(ln for ln in text.split("\n") if ln.strip() not in skip)
+
+
+def analyze_parse_readability(file_bytes: bytes, filename: str = "resume.pdf",
+                              extracted: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """
+    Scores how cleanly a resume file's text can be read, with the extracted text for review.
+    Pass `extracted` (a DocumentParser result for the same file) to avoid parsing it twice.
+    """
     if not file_bytes:
         return {"success": False, "error": "Empty file payload provided.", "filename": filename}
 
-    extracted = DocumentParser.extract_text_from_bytes(file_bytes, filename)
-    if not extracted.get("success"):
+    if extracted is None:
+        extracted = DocumentParser.extract_text_from_bytes(file_bytes, filename)
+    if not extracted.get("success") and not extracted.get("no_text"):
         return {"success": False, "error": extracted.get("error", "Extraction failed."), "filename": filename}
 
     ext = os.path.splitext(filename)[1].lower() if filename else ".pdf"
     text: str = extracted.get("text", "")
+    parser_layout: Dict[str, Any] = extracted.get("layout") or {}
+    normalization: Dict[str, int] = extracted.get("normalization") or {}
     lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
     findings: List[Dict[str, Any]] = []
     layout: Dict[str, Any] = {}
@@ -292,7 +307,15 @@ def analyze_parse_readability(file_bytes: bytes, filename: str = "resume.pdf") -
     # 1. Text layer
     if ext == ".pdf":
         layout = _pdf_layout(file_bytes) or {}
-        if len(text) < 50:
+        scanned_pages = parser_layout.get("scanned_pages") or []
+        if scanned_pages and len(text) >= 50:
+            findings.append(_finding(
+                "no_text_layer", "critical", "Scanned pages (no selectable text)",
+                f"{len(scanned_pages)} page(s) are images with no text layer. InterviewIQ read them with OCR, "
+                "but most applicant tracking systems do not run OCR and will see nothing there.",
+                "Export the resume from your editor as a text PDF (not a photo or scan), then upload again.",
+                ""))
+        elif len(text) < 50:
             findings.append(_finding(
                 "no_text_layer", "critical", "Almost no text extracted",
                 "The PDF has little or no selectable text, so it is probably a scan or an image.",
@@ -301,12 +324,15 @@ def analyze_parse_readability(file_bytes: bytes, filename: str = "resume.pdf") -
         if layout.get("column_order") == "interleaved":
             findings.append(_finding(
                 "column_order", "critical", "Reading order scrambled by columns",
-                "Text from the side-by-side columns is interleaved in the file, so a parser reads lines from different columns together.",
+                "Text from the side-by-side columns is interleaved in the file. InterviewIQ reads each column "
+                "separately, but many applicant tracking systems read in file order and mix lines from both columns.",
                 "Use a single-column layout, or put the main column first in the file.", ""))
         elif layout.get("column_order") == "sidebar_first":
             findings.append(_finding(
                 "column_order", "critical", "Reading order scrambled by columns",
-                "The narrow sidebar is read before the main column, so contact details or skills can land inside the work history.",
+                "In the file, the narrow sidebar comes before the main column. InterviewIQ reads each column "
+                "separately, but many applicant tracking systems read in file order, so contact details or skills "
+                "can land inside the work history.",
                 "Use a single-column layout, or write the main column first in the file.", ""))
         elif layout.get("two_column"):
             # Main column first: content order is fine, so no finding (matches the published rubric).
@@ -343,9 +369,10 @@ def analyze_parse_readability(file_bytes: bytes, filename: str = "resume.pdf") -
             "No line near the top looks like a person's name. Names in images or headers are often missed.",
             "Put your full name as plain text at the top of the first page.", " | ".join(lines[:3])))
 
-    # 3. Contact details in the body
-    body_emails = EMAIL_PATTERN.findall(text)
-    body_phones = _real_phones(text)
+    # 3. Contact details in the body (DOCX header and footer lines are read too, but kept apart here)
+    body = _body_text(text, parser_layout)
+    body_emails = EMAIL_PATTERN.findall(body)
+    body_phones = _real_phones(body)
     if not body_emails and not body_phones:
         header_footer = ""
         if ext == ".pdf":
@@ -389,19 +416,20 @@ def analyze_parse_readability(file_bytes: bytes, filename: str = "resume.pdf") -
             "An experience entry uses only years (for example 2019 - 2021), so the start and end months are unknown.",
             "Write dates as month and year, for example 03/2019 - 02/2021.", ""))
 
-    # 6. Symbols and characters
-    junk = PUA_OR_REPLACEMENT.findall(text)
-    if junk:
+    # 6. Symbols and characters. The parser removes icon glyphs and straightens quotes, and counts
+    # what it removed, so these findings describe the original file.
+    junk_count = len(PUA_OR_REPLACEMENT.findall(text)) + int(normalization.get("icon_glyphs", 0))
+    if junk_count:
         findings.append(_finding(
             "icon_glyphs", "warning", "Icon bullets turned into junk characters",
-            f"{len(junk)} icon or unknown character(s) were extracted as symbols.",
+            f"{junk_count} icon or unknown character(s) were extracted as symbols.",
             "Replace icon fonts and decorative bullets with plain text bullets.", ""))
     if GLUED_DASH.search(text):
         findings.append(_finding(
             "dash_separators", "info", "Dashes used as separators",
             "Dashes with no spaces around them can join two words into one token.",
             "Add a space on each side of the dash.", ""))
-    if SMART_QUOTES.search(text):
+    if SMART_QUOTES.search(text) or int(normalization.get("smart_quotes", 0)):
         findings.append(_finding(
             "smart_quotes", "info", "Curly quotes detected",
             "Curly quotes are usually harmless but some older systems mangle them.",
@@ -429,8 +457,8 @@ def analyze_parse_readability(file_bytes: bytes, filename: str = "resume.pdf") -
         "extracted": {
             "text": text,
             "name": name,
-            "emails": sorted(set(body_emails)),
-            "phones": sorted(set(p.strip() for p in body_phones)),
+            "emails": sorted(set(EMAIL_PATTERN.findall(text))),
+            "phones": sorted(set(p.strip() for p in _real_phones(text))),
             "sections": {k: len(v) for k, v in sections.items()},
         },
         "layout": layout,
