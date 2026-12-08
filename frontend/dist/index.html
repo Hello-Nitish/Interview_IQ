@@ -1695,7 +1695,7 @@
         dropText.innerHTML = `
           <span class="text-xs font-semibold text-blue-600 flex items-center gap-1.5">
             <svg class="animate-spin w-3.5 h-3.5" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-            Extracting text from ${file.name}...
+            Extracting text from ${escapeHtml(file.name)}...
           </span>
         `;
       }
@@ -2174,19 +2174,21 @@
         card.dataset.category = cat;
         card.dataset.text = (q.question || "").toLowerCase();
 
-        // Difficulty badge mapping
-        const diffPips = idx % 3 === 0 ? "●●●○ Hard" : idx % 2 === 0 ? "●●○○ Medium" : "●○○○ Easy";
-        const diffCls = idx % 3 === 0 ? "bg-rose-50 text-rose-700 border-rose-200" : idx % 2 === 0 ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-emerald-50 text-emerald-700 border-emerald-200";
+        // Difficulty and time are shown only when the question provides them; they used to be
+        // invented from the card's position (idx % 3).
+        const diffBadge = q.difficulty
+          ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded border bg-slate-50 text-slate-600 border-slate-200">${escapeHtml(q.difficulty)}</span>`
+          : "";
+        const timeBadge = q.time_minutes
+          ? `<span class="text-[10px] text-slate-400 font-mono">${escapeHtml(q.time_minutes)} min</span>`
+          : "";
 
         card.innerHTML = `
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
               <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wider">${escapeHtml(cat)}</span>
-              <span class="text-[10px] font-mono px-2 py-0.5 rounded border ${diffCls}">${diffPips}</span>
-              <span class="text-[10px] text-slate-400 font-mono flex items-center gap-1">
-                <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span>10 min</span>
-              </span>
+              ${diffBadge}
+              ${timeBadge}
             </div>
             <div class="flex items-center gap-2">
               <button onclick="copyQuestionText(${idx})" class="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition flex items-center justify-center shrink-0" title="Copy Question">
@@ -2329,6 +2331,8 @@
       const options = Array.isArray(q.options)
         ? q.options.map((text, i) => ({ letter: String.fromCharCode(65 + i), text }))
         : Object.keys(q.options || {}).sort().map(letter => ({ letter, text: q.options[letter] }));
+      // Option keys come from the API and are placed in an onclick attribute: accept only A-Z.
+      const safeOptions = options.filter(({ letter }) => /^[A-Z]$/.test(letter));
 
       container.innerHTML = `
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -2342,7 +2346,7 @@
         <p class="text-sm font-semibold text-slate-900 leading-relaxed pt-1">${escapeHtml(q.question)}</p>
 
         <div class="space-y-2.5 pt-2">
-          ${options.map(({ letter, text }) => {
+          ${safeOptions.map(({ letter, text }) => {
             const isSelected = appState.userAnswers[idx] === letter;
             const cleanOpt = (text || "").replace(/^[A-D]\)\s*/i, "");
             return `
@@ -2634,7 +2638,7 @@
               <span class="text-[10px] font-mono font-bold text-blue-700 uppercase tracking-wider">Day ${dIdx + 1} Module</span>
               <h3 class="text-sm font-bold text-slate-900 mt-0.5">${escapeHtml(day.theme || day.title || 'Technical Drill')}</h3>
             </div>
-            <span class="text-xs font-mono text-slate-500 px-2.5 py-0.5 rounded bg-slate-100 shrink-0 font-medium">${day.duration_hours || 2} Hours</span>
+            <span class="text-xs font-mono text-slate-500 px-2.5 py-0.5 rounded bg-slate-100 shrink-0 font-medium">${escapeHtml(day.duration_hours || 2)} Hours</span>
           </div>
           <div class="space-y-2 pt-1">
             ${tasks.map((task, tIdx) => {
@@ -2980,7 +2984,7 @@
             const rawName = s.candidate_name || s.session_id || "Candidate";
             const initials = rawName.split(" ").filter(Boolean).map(n => n[0]).join("").slice(0, 2).toUpperCase() || "C";
             const scoreVal = s.composite_score || (s.fit_match ? Math.round(s.fit_match) : null);
-            const scoreHtml = scoreVal ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 shrink-0 ml-1.5">${scoreVal}%</span>` : "";
+            const scoreHtml = scoreVal ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 shrink-0 ml-1.5">${escapeHtml(scoreVal)}%</span>` : "";
             btn.innerHTML = `
               <div class="flex items-center gap-2 min-w-0 flex-1">
                 <div class="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600 shrink-0 font-mono">

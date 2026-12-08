@@ -9,6 +9,8 @@
   "devDependencies": {
     "@fontsource/inter": "5.3.1",
     "@fontsource/jetbrains-mono": "5.3.1",
+    "acorn": "^8.19.0",
+    "acorn-walk": "^8.3.5",
     "tailwindcss": "3.4.19"
   }
 }
