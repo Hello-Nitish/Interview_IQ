@@ -66,3 +66,7 @@ $RECYCLE.BIN/
 reference/
 .freebuff/
 
+# Build tooling for the vanilla UI stylesheet and the React port's own output
+frontend/vanilla/node_modules/
+frontend/node_modules/
+frontend/build-react/
