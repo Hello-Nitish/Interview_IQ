@@ -1612,11 +1612,28 @@
 
     // Renders the parse-readability result for a resume. All values come from the resume file
     // or from the server, so they are escaped; "What the parser sees" uses textContent.
-    function renderResumeReadability(readability, parsedText) {
+    // Notes from the parser itself: OCR use, unreadable pages, column handling. Built with textContent.
+    function parserNotes(parsed) {
+      const notes = [];
+      if (!parsed) return notes;
+      const layout = parsed.layout || {};
+      (Array.isArray(parsed.warnings) ? parsed.warnings : []).forEach((w) => notes.push({ text: w, warn: true }));
+      if (layout.ocr_used && typeof layout.ocr_confidence === "number") {
+        notes.push({ text: `OCR confidence ${Math.round(layout.ocr_confidence * 100)}%. Correct the text below before analysis if anything is wrong.`, warn: true });
+      }
+      if (layout.two_column_pages > 0) {
+        notes.push({ text: "Two-column layout detected. Each column was read on its own, top to bottom.", warn: false });
+      }
+      return notes;
+    }
+
+    function renderResumeReadability(readability, parsedText, parsed) {
       const panel = document.getElementById("resumeReadability");
       if (!panel) return;
       panel.innerHTML = "";
       if (!readability) { panel.classList.add("hidden"); panel.classList.remove("flex"); return; }
+
+      const notes = parserNotes(parsed);
 
       const band = READABILITY_BANDS[readability.band] || READABILITY_BANDS.fix_first;
       const header = document.createElement("div");
@@ -1642,6 +1659,18 @@
           list.appendChild(li);
         });
         panel.appendChild(list);
+      }
+
+      if (notes.length) {
+        const noteList = document.createElement("ul");
+        noteList.className = "flex flex-col gap-1 border-t border-slate-100 pt-1.5";
+        notes.forEach((n) => {
+          const li = document.createElement("li");
+          li.className = n.warn ? "text-amber-700" : "text-slate-500";
+          li.textContent = n.text;
+          noteList.appendChild(li);
+        });
+        panel.appendChild(noteList);
       }
 
       const details = document.createElement("details");
@@ -1732,7 +1761,11 @@
               const pagesText = data.page_count > 1 ? `${data.page_count} pages, ` : "";
               showBadge(file.name, (data.file_type || ext).replace(".", "").toUpperCase(), `(${pagesText}${words} words)`);
               showToast(`Extracted ${words} words from ${file.name}`, "success");
-              if (isResume) renderResumeReadability(data.readability, data.text);
+              if (isResume) {
+                renderResumeReadability(data.readability, data.text, data);
+              } else if (Array.isArray(data.warnings) && data.warnings.length) {
+                showToast(data.warnings.join(" "), "warning");
+              }
             } else {
               showToast(data.error || "Failed to extract text from document", "error");
             }
@@ -3143,6 +3176,7 @@
         warning: "bg-white border-amber-300 text-amber-800",
         info: "bg-white border-blue-300 text-blue-800",
       };
+      colors.error = colors.danger;  // callers use both names for failures
 
       toast.className = `toast-slide px-4 py-2.5 rounded-lg border text-xs font-medium shadow-md flex items-center gap-2 pointer-events-auto ${colors[type] || colors.info}`;
       toast.innerHTML = `<span>${escapeHtml(message)}</span>`;

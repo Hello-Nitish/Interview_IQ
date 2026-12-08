@@ -108,8 +108,16 @@ def extract_contact(text: str) -> Dict[str, str]:
 
 
 def extract_name(lines: List[str]) -> Optional[str]:
-    """Returns the first line in the header area that looks like a personal name."""
-    for line in lines[:4]:
+    """
+    Returns the first line in the header area that looks like a personal name. A header line such
+    as 'Priya Sharma | priya@example.com | +91 ...' is tried by its first segment.
+    """
+    candidates: List[str] = []
+    for raw in lines[:4]:
+        candidates.append(raw)
+        if "|" in raw:
+            candidates.append(raw.split("|", 1)[0].strip())
+    for line in candidates:
         if len(line) > 40 or "@" in line or any(ch.isdigit() for ch in line):
             continue
         if any(word in line.lower() for word in NAME_STOP_WORDS):

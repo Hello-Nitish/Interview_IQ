@@ -18,7 +18,7 @@ import re
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
-from utils.heuristic_extractors import _heading_key, clean_lines, extract_jd_requirements
+from utils.heuristic_extractors import _closes_section, _heading_key, clean_lines, extract_jd_requirements
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYNONYM_PATH = os.path.join(PROJECT_ROOT, "data", "keyword_synonyms.json")
@@ -109,9 +109,9 @@ def _resume_lines_with_sections(lines: List[str]) -> List[Dict[str, Any]]:
         if key is not None:
             current = key
             continue
-        if line.isupper() and len(line.split()) <= 4 and len(line) <= 40:
-            # An unrecognised all-caps line closes the current section. It is still searched, because
-            # skill lines are often all caps too ('SQL', 'PYTHON, AWS').
+        if _closes_section(line):
+            # Same rule as split_sections: multi-word caps lines and known headings close the section.
+            # A single caps token such as 'SQL' is content and keeps its section. The line is still searched.
             current = None
         out.append({"index": idx, "section": current or "unlabelled", "text": line})
     return out

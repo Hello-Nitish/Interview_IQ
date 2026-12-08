@@ -1,163 +1,228 @@
 """
 utils/document_parser.py
-High-Performance Document Ingestion & Text Extraction Engine for InterviewIQ.
-Extracts structured clean text from PDF, DOCX, TXT, and Markdown files
-with multi-engine fallback (pdfplumber -> pypdfium2 -> pdfminer).
+Document ingestion and text extraction for InterviewIQ.
+
+PDF: layout-aware extraction (utils/pdf_text.py) with per-page quality scoring and fallback to
+pypdfium2 and pdfminer; optional OCR for pages without a text layer (utils/ocr.py).
+DOCX: body in document order, including text boxes, headers, footers and list bullets.
+TXT / MD: decoded with UTF-8 and Latin-1 fallbacks.
+
+Every result has the same keys. On success, 'layout' describes how the text was obtained and
+'normalization' counts what cleaning removed, so the readability check can still report the
+original file's problems (icon glyphs, curly quotes).
 """
 
 import io
 import os
 import re
-from typing import Dict, Any
+import unicodedata
+from typing import Any, Dict, List, Tuple
+
+MAX_PDF_PAGES = 30
+
+ZERO_WIDTH = re.compile("[­​‌‍⁠﻿]")
+ICON_GLYPH = re.compile("[-�]")
+SMART_QUOTE_MAP = {"“": '"', "”": '"', "„": '"', "‘": "'", "’": "'", "‚": "'"}
+BULLET_CHARS = "•●▪■◦○◆◇►▶➤➢✓✔☐▫‣⁃∙·*–—"
+LEADING_BULLET = re.compile(r"^[ \t]*[" + re.escape(BULLET_CHARS) + r"][ \t]*", re.MULTILINE)
+INLINE_SEPARATOR = re.compile(r"[ \t]+[•●▪·∙][ \t]+")
+LINE_WRAP_HYPHEN = re.compile(r"([A-Za-z]{2,})-\n[ \t]*([a-z]{2,})")
+PAGE_NUMBER_LINE = re.compile(r"^(?:page\s*)?\d{1,3}(?:\s*(?:of|/)\s*\d{1,3})?$", re.IGNORECASE)
+MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+
+
+def _result(success: bool, filename: str, ext: str, text: str = "", page_count: int = 0,
+            error: str = "", layout: Dict[str, Any] = None, normalization: Dict[str, int] = None,
+            warnings: List[str] = None) -> Dict[str, Any]:
+    out: Dict[str, Any] = {
+        "success": success,
+        "filename": filename,
+        "file_type": ext,
+        "text": text,
+        "page_count": page_count,
+        "word_count": len(text.split()) if text else 0,
+        "char_count": len(text),
+        "layout": layout or {},
+        "normalization": normalization or {},
+        "warnings": warnings or [],
+    }
+    if error:
+        out["error"] = error
+    return out
+
 
 class DocumentParser:
-    """Enterprise document parser for candidate resumes and job descriptions."""
+    """Document parser for candidate resumes and job descriptions."""
 
     @classmethod
     def extract_text_from_bytes(cls, file_bytes: bytes, filename: str = "document.pdf") -> Dict[str, Any]:
         """
         Extracts clean, normalized text from raw bytes based on file extension.
-        Returns a dict containing extracted text, word count, char count, and page count.
+        Returns success, text, counts, page_count, layout, normalization and warnings.
         """
-        if not file_bytes:
-            return {
-                "success": False,
-                "error": "Empty file payload provided.",
-                "text": "",
-                "word_count": 0,
-                "char_count": 0,
-                "page_count": 0,
-                "filename": filename,
-            }
-
         ext = os.path.splitext(filename)[1].lower() if filename else ".pdf"
-        text = ""
-        page_count = 1
+        if not file_bytes:
+            return _result(False, filename, ext, error="Empty file payload provided.")
+        if ext == ".doc":
+            return _result(False, filename, ext, error=(
+                "Legacy .doc files are not supported. Save the file as .docx or PDF and upload it again."))
 
         try:
+            warnings: List[str] = []
             if ext == ".pdf":
-                text, page_count = cls._extract_pdf(file_bytes)
-            elif ext in (".docx", ".doc"):
-                text, page_count = cls._extract_docx(file_bytes)
+                text, page_count, layout = cls._extract_pdf(file_bytes)
+                warnings.extend(layout.get("warnings", []))
+            elif ext == ".docx":
+                text, page_count, layout = cls._extract_docx(file_bytes)
             else:
-                # Plain text, markdown, csv, or unknown
                 text, page_count = cls._extract_plaintext(file_bytes)
+                layout = {"engine": "plaintext"}
 
-            clean_text = cls._normalize_text(text)
-            words = len(clean_text.split()) if clean_text else 0
-            chars = len(clean_text)
-
-            return {
-                "success": True,
-                "filename": filename,
-                "file_type": ext,
-                "text": clean_text,
-                "page_count": page_count,
-                "word_count": words,
-                "char_count": chars,
-            }
-
+            clean_text, stats = cls._normalize_with_stats(text)
+            if not clean_text:
+                if ext == ".pdf" and layout.get("scanned_pages"):
+                    out = _result(False, filename, ext, page_count=page_count, layout=layout, error=(
+                        "This PDF is a scanned image with no selectable text. Export the resume from your "
+                        "editor as a text PDF, or install the OCR extra (requirements-ocr.txt) to read scans."))
+                else:
+                    out = _result(False, filename, ext, page_count=page_count, layout=layout,
+                                  error="No readable text was found in this file.")
+                out["no_text"] = True  # the file opened but holds no text (blank or scanned)
+                return out
+            return _result(True, filename, ext, clean_text, page_count, layout=layout,
+                           normalization=stats, warnings=warnings)
+        except ValueError as e:
+            return _result(False, filename, ext, error=str(e))
         except Exception as e:
-            return {
-                "success": False,
-                "error": f"Failed to extract document contents: {str(e)}",
-                "filename": filename,
-                "file_type": ext,
-                "text": "",
-                "page_count": 0,
-                "word_count": 0,
-                "char_count": 0,
-            }
+            from utils.pdf_text import PASSWORD_MESSAGE, is_password_error
+            if ext == ".pdf" and is_password_error(e):
+                return _result(False, filename, ext, error=PASSWORD_MESSAGE)
+            return _result(False, filename, ext, error=f"Failed to extract document contents: {str(e)}")
+
+    # ---------- PDF ----------
 
     @classmethod
-    def _extract_pdf(cls, file_bytes: bytes) -> tuple:
-        """Extracts text from PDF bytes using pdfplumber with pypdfium2 fallback."""
-        text_parts = []
-        page_count = 0
+    def _extract_pdf(cls, file_bytes: bytes) -> Tuple[str, int, Dict[str, Any]]:
+        """Layout-aware extraction; OCR for pages with no text layer when the OCR extra is installed."""
+        from utils.pdf_text import extract_pdf
 
-        # Engine 1: pdfplumber
-        try:
-            import pdfplumber
-            with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
-                page_count = len(pdf.pages)
-                for page in pdf.pages:
-                    ptxt = page.extract_text()
-                    if ptxt:
-                        text_parts.append(ptxt)
-            combined = "\n\n".join(text_parts).strip()
-            if combined:
-                return combined, page_count
-        except Exception:
-            pass
+        result = extract_pdf(file_bytes, max_pages=MAX_PDF_PAGES)
+        layout: Dict[str, Any] = {
+            "engine": "layout",
+            "pages": result["pages"],
+            "scanned_pages": result["scanned_pages"],
+            "two_column_pages": result["two_column_pages"],
+            "header_text": result["header_text"],
+            "footer_text": result["footer_text"],
+            "ocr_used": False,
+            "warnings": [],
+        }
+        if result["truncated"]:
+            layout["warnings"].append(f"Only the first {MAX_PDF_PAGES} pages were read.")
 
-        # Engine 2: pypdfium2 fallback
-        try:
-            import pypdfium2
-            pdf = pypdfium2.PdfDocument(file_bytes)
-            page_count = len(pdf)
-            for i in range(page_count):
-                ptxt = pdf[i].get_textpage().get_text_range()
-                if ptxt:
-                    text_parts.append(ptxt)
-            combined = "\n\n".join(text_parts).strip()
-            if combined:
-                return combined, page_count
-        except Exception:
-            pass
+        page_texts = list(result["page_texts"])
+        scanned = result["scanned_pages"]
+        if scanned:
+            from utils.ocr import mean_confidence, ocr_available, ocr_pdf_pages
+            if ocr_available():
+                ocr = ocr_pdf_pages(file_bytes, scanned)
+                for index, page in ocr.items():
+                    page_texts[index] = page["text"]
+                    result["pages"][index]["engine"] = "ocr"
+                    result["pages"][index]["ocr_confidence"] = page["confidence"]
+                layout["ocr_used"] = any(p.get("boxes") for p in ocr.values())
+                layout["ocr_confidence"] = mean_confidence(ocr)
+                if layout["ocr_used"]:
+                    layout["warnings"].append(
+                        f"{len(scanned)} page(s) had no text layer and were read with OCR. "
+                        "Check the extracted text: OCR can miss or misread lines.")
+            else:
+                layout["warnings"].append(
+                    f"{len(scanned)} page(s) had no text layer (scanned image) and could not be read.")
 
-        # Engine 3: pdfminer fallback
-        try:
-            from pdfminer.high_level import extract_text
-            extracted = extract_text(io.BytesIO(file_bytes)).strip()
-            if extracted:
-                return extracted, max(1, page_count)
-        except Exception:
-            pass
+        engines = {p["engine"] for p in result["pages"]}
+        layout["engine"] = "+".join(sorted(engines)) if engines else "layout"
+        text = "\n\n".join(t for t in page_texts if t and t.strip())
+        return text, max(1, result["page_count"]), layout
 
-        return "", max(1, page_count)
+    # ---------- DOCX ----------
 
     @classmethod
-    def _extract_docx(cls, file_bytes: bytes) -> tuple:
+    def _extract_docx(cls, file_bytes: bytes) -> Tuple[str, int, Dict[str, Any]]:
         """
-        Extracts text, headings, and tables from DOCX bytes using python-docx.
-
-        Walks the body XML in document order, so a table appears where it sits in the file
-        (previously all tables were appended after every paragraph, which scrambled
-        table-based layouts). Merged cells are emitted once. Headers, footers and text
-        boxes are not read.
+        Walks the body in document order, so tables sit where they are in the file. Also reads
+        text boxes (skipping Word's duplicate fallback copies), list bullets, and headers and
+        footers (each distinct line once; page numbers dropped).
         """
         import docx
+
+        doc = docx.Document(io.BytesIO(file_bytes))
+        body_parts = cls._docx_blocks(doc.element.body, doc)
+        textboxes = len(doc.element.body.xpath(".//w:txbxContent"))
+
+        header_lines: List[str] = []
+        footer_lines: List[str] = []
+        seen = set()
+        for section in doc.sections:
+            for part, bucket in ((section.header, header_lines), (section.footer, footer_lines)):
+                try:
+                    lines = cls._docx_blocks(part._element, doc)
+                except Exception:
+                    lines = []
+                for line in lines:
+                    if line in seen or PAGE_NUMBER_LINE.match(line.strip()):
+                        continue
+                    seen.add(line)
+                    bucket.append(line)
+
+        parts = header_lines + body_parts + footer_lines
+        layout = {
+            "engine": "docx",
+            "text_boxes": textboxes,
+            "tables": len(doc.tables),
+            "header_text": " ".join(header_lines),
+            "footer_text": " ".join(footer_lines),
+            "header_lines": header_lines,
+            "footer_lines": footer_lines,
+        }
+        return "\n\n".join(parts).strip(), 1, layout
+
+    @classmethod
+    def _docx_blocks(cls, container, doc) -> List[str]:
         from docx.oxml.ns import qn
         from docx.table import Table
         from docx.text.paragraph import Paragraph
 
-        doc = docx.Document(io.BytesIO(file_bytes))
-        parts = []
-
-        for child in doc.element.body.iterchildren():
+        parts: List[str] = []
+        for child in container.iterchildren():
             if child.tag == qn("w:p"):
                 p = Paragraph(child, doc)
                 val = p.text.strip()
-                if not val:
-                    continue
-                # Add markdown heading markers if paragraph has a heading style
-                style_name = p.style.name if p.style is not None else ""
-                if style_name.startswith("Heading 1"):
-                    parts.append(f"# {val}")
-                elif style_name.startswith("Heading 2"):
-                    parts.append(f"## {val}")
-                elif style_name.startswith("Heading 3"):
-                    parts.append(f"### {val}")
-                else:
-                    parts.append(val)
+                if val:
+                    style_name = p.style.name if p.style is not None else ""
+                    is_list = bool(child.xpath("./w:pPr/w:numPr")) or "List" in style_name
+                    if style_name.startswith("Heading 1"):
+                        parts.append(f"# {val}")
+                    elif style_name.startswith("Heading 2"):
+                        parts.append(f"## {val}")
+                    elif style_name.startswith("Heading 3"):
+                        parts.append(f"### {val}")
+                    elif is_list:
+                        parts.append(f"- {val}")
+                    else:
+                        parts.append(val)
+                # Text boxes anchored in this paragraph. mc:Fallback holds a duplicate VML copy.
+                for box in child.iter(qn("w:txbxContent")):
+                    if any(a.tag == MC_FALLBACK for a in box.iterancestors()):
+                        continue
+                    parts.extend(cls._docx_blocks(box, doc))
             elif child.tag == qn("w:tbl"):
                 table = Table(child, doc)
                 for row in table.rows:
                     cells = []
                     seen_cells = set()
                     for cell in row.cells:
-                        # Merged cells repeat the same underlying element; emit each once.
-                        key = id(cell._tc)
+                        key = id(cell._tc)  # merged cells repeat the same element; emit once
                         if key in seen_cells:
                             continue
                         seen_cells.add(key)
@@ -166,9 +231,9 @@ class DocumentParser:
                             cells.append(text)
                     if cells:
                         parts.append(" | ".join(cells))
+        return parts
 
-        combined = "\n\n".join(parts).strip()
-        return combined, 1
+    # ---------- plain text ----------
 
     @classmethod
     def _extract_plaintext(cls, file_bytes: bytes) -> tuple:
@@ -180,19 +245,38 @@ class DocumentParser:
                 continue
         return file_bytes.decode("utf-8", errors="ignore"), 1
 
+    # ---------- normalization ----------
+
+    @classmethod
+    def _normalize_with_stats(cls, text: str) -> Tuple[str, Dict[str, int]]:
+        """
+        Cleans extracted text and counts what was changed:
+        ligatures and full-width forms (NFKC), soft hyphens and zero-width characters, icon-font
+        glyphs, curly quotes, bullet glyphs (become '- '), inline dot separators (become ' | '),
+        words split across lines, and whitespace.
+        """
+        stats = {"icon_glyphs": 0, "smart_quotes": 0, "bullets": 0, "rejoined_words": 0}
+        if not text:
+            return "", stats
+        clean = text.replace("\x00", "").replace(" ", " ").replace("\r\n", "\n").replace("\r", "\n")
+        stats["icon_glyphs"] = len(ICON_GLYPH.findall(clean))
+        clean = ICON_GLYPH.sub("", clean)
+        clean = ZERO_WIDTH.sub("", clean)
+        clean = unicodedata.normalize("NFKC", clean)
+        stats["smart_quotes"] = sum(clean.count(q) for q in SMART_QUOTE_MAP)
+        for curly, straight in SMART_QUOTE_MAP.items():
+            clean = clean.replace(curly, straight)
+        stats["bullets"] = len(LEADING_BULLET.findall(clean))
+        clean = LEADING_BULLET.sub("- ", clean)
+        clean = INLINE_SEPARATOR.sub(" | ", clean)
+        stats["rejoined_words"] = len(LINE_WRAP_HYPHEN.findall(clean))
+        clean = LINE_WRAP_HYPHEN.sub(r"\1\2", clean)
+        clean = re.sub(r"[ \t]+", " ", clean)
+        clean = re.sub(r" *\n *", "\n", clean)
+        clean = re.sub(r"\n{3,}", "\n\n", clean)
+        return clean.strip(), stats
+
     @classmethod
     def _normalize_text(cls, text: str) -> str:
-        """Cleans extracted text: fixes whitespace, hyphenated line wraps, null bytes."""
-        if not text:
-            return ""
-        # Remove null bytes
-        clean = text.replace("\x00", "")
-        # Normalize non-breaking spaces
-        clean = clean.replace("\u00a0", " ")
-        # Fix hyphenated words at line endings (e.g., "distri-\nbuted" -> "distributed")
-        clean = re.sub(r"(\b[a-zA-Z]+)-\n\s*([a-zA-Z]+\b)", r"\1\2", clean)
-        # Collapse excessive whitespace
-        clean = re.sub(r"\r\n", "\n", clean)
-        clean = re.sub(r"[ \t]+", " ", clean)
-        clean = re.sub(r"\n{3,}", "\n\n", clean)
-        return clean.strip()
+        """Backwards-compatible wrapper: cleaned text only."""
+        return cls._normalize_with_stats(text)[0]

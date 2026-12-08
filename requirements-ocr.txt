@@ -1,0 +1,6 @@
+# Optional: OCR for scanned (image-only) PDF resumes, using RapidOCR on ONNX Runtime.
+# Adds about 205 MB to the environment (measured 2026-12-08: onnxruntime, OpenCV and models).
+# Without it, scanned PDFs are reported to the user with a clear message instead of being read.
+#
+#   pip install -r requirements.txt -r requirements-ocr.txt
+rapidocr_onnxruntime>=1.4.4

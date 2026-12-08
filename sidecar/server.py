@@ -541,7 +541,7 @@ async def parse_document(request: Request) -> JSONResponse:
     # "What the parser sees": readability findings for the same file. The text is already in
     # parsed["text"], so the duplicate copy inside the readability result is dropped.
     try:
-        readability = analyze_parse_readability(file_bytes, filename=filename)
+        readability = analyze_parse_readability(file_bytes, filename=filename, extracted=parsed)
         readability.pop("extracted", None)
         parsed["readability"] = readability
     except Exception as e:  # the check is advisory; never fail the parse because of it
