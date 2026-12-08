@@ -11,6 +11,10 @@ Regression tests for the Stage 2 defect fixes (2026-12-08).
   C4  The dossier read the question bank but never printed it (no question-bank section).
   C5  The fit report printed a made-up candidate id ('DM274094') when none was known.
   C6  PDFs whose bullets have no Unicode mapping extracted as '(cid:127)' junk.
+  O5  A JD title line 'FinTech Global - Senior Python Engineer' became the whole role, and the
+      company stayed at the default.
+  N4  The keyword report showed 'SQL experience' for the requirement '3+ years of SQL experience'.
+  L3  A GET to a POST-only API route returned an HTML 404 instead of 405.
 """
 
 import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
@@ -106,6 +110,63 @@ class C6UnmappedGlyphTests(unittest.TestCase):
             {"candidate_name": "Priya", "question_bank": {"technical_questions": [{"question": "Explain MVCC."}]}}))
         self.assertNotIn("(cid:", text)
         self.assertIn("- Explain MVCC.", text)
+
+
+class O5JdTitleLineTests(unittest.TestCase):
+    def test_company_and_role_are_split(self):
+        from utils.heuristic_extractors import extract_jd_company, extract_jd_role
+        lines = ["FinTech Global - Senior Python Infrastructure Engineer", "Mandatory:", "- Python"]
+        self.assertEqual(extract_jd_role(lines, "Role"), "Senior Python Infrastructure Engineer")
+        self.assertEqual(extract_jd_company(lines, "Company"), "FinTech Global")
+
+    def test_role_first_forms(self):
+        from utils.heuristic_extractors import split_title_line
+        self.assertEqual(split_title_line("Senior Data Analyst | Flipkart"), ("Flipkart", "Senior Data Analyst"))
+        self.assertEqual(split_title_line("Data Engineer at Swiggy"), ("Swiggy", "Data Engineer"))
+
+    def test_specialty_suffix_and_plain_titles_are_not_split(self):
+        from utils.heuristic_extractors import extract_jd_role, split_title_line
+        self.assertIsNone(split_title_line("Senior Software Engineer - Backend"))
+        self.assertIsNone(split_title_line("Lead Engineer - Platform Architect"))
+        self.assertEqual(extract_jd_role(["Senior Software Engineer - Backend"], "Role"),
+                         "Senior Software Engineer - Backend")
+
+    def test_labelled_company_still_wins(self):
+        from utils.heuristic_extractors import extract_jd_company
+        lines = ["FinTech Global - Senior Python Engineer", "Company: Acme Payments"]
+        self.assertEqual(extract_jd_company(lines, "Company"), "Acme Payments")
+
+
+class N4YearsLabelTests(unittest.TestCase):
+    def test_requirement_keeps_years_for_display_and_matches_on_skill(self):
+        from utils.heuristic_extractors import extract_jd_requirements
+        mandatory, _ = extract_jd_requirements(["Mandatory:", "- 3+ years of SQL experience"])
+        self.assertEqual(mandatory[0]["requirement"], "SQL experience")
+        self.assertEqual(mandatory[0]["label"], "3+ years of SQL experience")
+        self.assertEqual(mandatory[0]["min_years"], 3)
+
+    def test_keyword_report_shows_the_full_label(self):
+        from utils.keyword_coverage import analyze_keyword_coverage
+        result = analyze_keyword_coverage("Skills\nSQL", "Mandatory:\n- 3+ years of SQL experience")
+        keywords = [row["keyword"] for group in result.values() if isinstance(group, dict)
+                    for row in group.get("keywords", [])]
+        self.assertIn("3+ years of SQL experience", keywords)
+
+
+class L3MethodNotAllowedTests(unittest.TestCase):
+    def setUp(self):
+        server.EXPECTED_BEARER_TOKEN = None
+
+    def test_get_on_post_only_route_is_405_with_allow_header(self):
+        status, headers, data = _asgi("GET", "/api/pipeline/onboard")
+        self.assertEqual(status, 405)
+        self.assertIn("error", data)
+        self.assertIn("POST", headers.get("allow", ""))
+
+    def test_unknown_api_route_is_json_404(self):
+        status, _, data = _asgi("GET", "/api/does-not-exist")
+        self.assertEqual(status, 404)
+        self.assertIn("error", data)
 
 
 if __name__ == "__main__":
