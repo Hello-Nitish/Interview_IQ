@@ -1,0 +1,8 @@
+# Binary formats: never convert line endings (core.autocrlf would corrupt PDF byte offsets).
+*.pdf binary
+*.docx binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.onnx binary
