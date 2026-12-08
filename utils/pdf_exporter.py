@@ -9,6 +9,13 @@ from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
 )
 from reportlab.pdfgen import canvas
+from xml.sax.saxutils import escape as _xml_escape
+
+
+def _esc(value) -> str:
+    """Escapes text for ReportLab paragraph markup, so values such as 'R&D <Ops>' print as written
+    and text from a resume or an LLM cannot inject markup (fonts, links) into the PDF."""
+    return _xml_escape("" if value is None else str(value))
 
 class NumberedCanvas(canvas.Canvas):
     """Two-pass canvas to dynamically compute and print total page numbers in footer."""
@@ -211,12 +218,12 @@ class PDFDossierExporter:
         # Metadata Strip
         meta_data = [
             [
-                Paragraph(f"<b>Candidate:</b> {candidate_name}", body_style),
-                Paragraph(f"<b>Target Role:</b> {role_title}", body_style),
-                Paragraph(f"<b>Assessment Round:</b> Round {current_round}", body_style),
+                Paragraph(f"<b>Candidate:</b> {_esc(candidate_name)}", body_style),
+                Paragraph(f"<b>Target Role:</b> {_esc(role_title)}", body_style),
+                Paragraph(f"<b>Assessment Round:</b> Round {_esc(current_round)}", body_style),
             ],
             [
-                Paragraph(f"<b>Session ID:</b> {session_state.get('session_id', 'N/A')}", body_style),
+                Paragraph(f"<b>Session ID:</b> {_esc(session_state.get('session_id', 'N/A'))}", body_style),
                 Paragraph(f"<b>Evaluation Date:</b> {datetime.now().strftime('%Y-%m-%d')}", body_style),
                 Paragraph("<b>Audit Status:</b> Verified Multi-Agent Output", body_style),
             ]
@@ -272,11 +279,11 @@ class PDFDossierExporter:
         dec_color = colors.HexColor("#065F46") if decision in ["STRONG HIRE", "SHORTLIST"] else colors.HexColor("#991B1B")
         dec_box_data = [
             [
-                Paragraph(f"<b>CORPORATE RECRUITMENT DECISION:</b> <font color='{dec_color.hexval()}'><b>{decision}</b></font>", section_h2),
+                Paragraph(f"<b>CORPORATE RECRUITMENT DECISION:</b> <font color='{dec_color.hexval()}'><b>{_esc(decision)}</b></font>", section_h2),
             ],
             [
-                Paragraph(f"<b>Governing Benchmark Rule:</b> {rule_trig}<br/>"
-                          f"<b>Alternative Role Routing Recommendation:</b> {alt_role}", body_style)
+                Paragraph(f"<b>Governing Benchmark Rule:</b> {_esc(rule_trig)}<br/>"
+                          f"<b>Alternative Role Routing Recommendation:</b> {_esc(alt_role)}", body_style)
             ]
         ]
         dec_table = Table(dec_box_data, colWidths=[530])
@@ -317,16 +324,16 @@ class PDFDossierExporter:
             status = str(item.get("status") or "Matched")
             
             if "Match" in status:
-                st_p = Paragraph(f"<b>{status}</b>", tag_matched)
+                st_p = Paragraph(f"<b>{_esc(status)}</b>", tag_matched)
             elif "Pref" in status:
-                st_p = Paragraph(f"<b>{status}</b>", tag_amber)
+                st_p = Paragraph(f"<b>{_esc(status)}</b>", tag_amber)
             else:
-                st_p = Paragraph(f"<b>{status}</b>", tag_gap)
+                st_p = Paragraph(f"<b>{_esc(status)}</b>", tag_gap)
 
             req_rows.append([
-                Paragraph(req_name, body_style),
-                Paragraph(cat, body_style),
-                Paragraph(evidence, body_style),
+                Paragraph(_esc(req_name), body_style),
+                Paragraph(_esc(cat), body_style),
+                Paragraph(_esc(evidence), body_style),
                 st_p
             ])
 
@@ -359,7 +366,7 @@ class PDFDossierExporter:
             passed = test_results.get("passed", False)
             pass_str = "<font color='#059669'><b>PASSED (Above 70% Cutoff)</b></font>" if passed else "<font color='#DC2626'><b>NEEDS REMEDIATION (Below Cutoff)</b></font>"
             
-            elements.append(Paragraph(f"<b>Candidate Score:</b> {score} / {total_q} ({pct:.1f}%) • <b>Result:</b> {pass_str}", body_style))
+            elements.append(Paragraph(f"<b>Candidate Score:</b> {_esc(score)} / {_esc(total_q)} ({pct:.1f}%) • <b>Result:</b> {pass_str}", body_style))
             elements.append(Spacer(1, 6))
 
             topic_acc = test_results.get("topic_accuracy", {})
@@ -380,11 +387,11 @@ class PDFDossierExporter:
                     mastery_color = tag_matched if p >= 75 else (tag_amber if p >= 50 else tag_gap)
 
                     acc_rows.append([
-                        Paragraph(topic, body_style),
-                        Paragraph(str(c), body_style),
-                        Paragraph(str(t), body_style),
+                        Paragraph(_esc(topic), body_style),
+                        Paragraph(_esc(str(c)), body_style),
+                        Paragraph(_esc(str(t)), body_style),
                         Paragraph(f"{p:.1f}%", body_style),
-                        Paragraph(f"<b>{mastery}</b>", mastery_color),
+                        Paragraph(f"<b>{_esc(mastery)}</b>", mastery_color),
                     ])
                 
                 acc_table = Table(acc_rows, colWidths=[200, 50, 50, 80, 150])
@@ -404,9 +411,33 @@ class PDFDossierExporter:
         elements.append(Spacer(1, 14))
 
         # -------------------------------------------------------------------------
-        # 4. UNIFIED READINESS & 48-HOUR STUDY ROADMAP
+        # 4. INTERVIEW QUESTION BANK (summary of what this session generated)
         # -------------------------------------------------------------------------
-        elements.append(Paragraph("4. Unified Placement Diagnosis & 48-Hour Study Roadmap", section_h1))
+        elements.append(Paragraph("4. Interview Question Bank", section_h1))
+        qb_groups = [
+            ("Resume-based", "resume_based_questions"), ("Technical", "technical_questions"),
+            ("Conceptual", "conceptual_questions"), ("Problem solving", "problem_solving_questions"),
+            ("Behavioral", "behavioral_questions"),
+        ]
+        qb_rows = []
+        for label, key in qb_groups:
+            items = [q for q in (question_bank.get(key) or []) if isinstance(q, dict) and q.get("question")]
+            if items:
+                qb_rows.append((label, len(items), items[:2]))
+        if qb_rows:
+            for label, count, sample in qb_rows:
+                elements.append(Paragraph(f"<b>{_esc(label)}</b> ({count} question{'s' if count != 1 else ''})", body_style))
+                for q in sample:
+                    elements.append(Paragraph(f"• {_esc(q.get('question'))}", body_style))
+                elements.append(Spacer(1, 4))
+        else:
+            elements.append(Paragraph("<i>No question bank was generated in this session.</i>", body_style))
+        elements.append(Spacer(1, 14))
+
+        # -------------------------------------------------------------------------
+        # 5. UNIFIED READINESS & 48-HOUR STUDY ROADMAP
+        # -------------------------------------------------------------------------
+        elements.append(Paragraph("5. Unified Placement Diagnosis & 48-Hour Study Roadmap", section_h1))
         
         unified_matrix = feedback.get("unified_topic_readiness", [])
         dual_weaknesses = [t for t in unified_matrix if t.get("readiness_status") == "HIGH PRIORITY" or "High Priority" in str(t.get("primary_source"))]
@@ -417,7 +448,7 @@ class PDFDossierExporter:
             for dw in dual_weaknesses[:5]:
                 t_name = dw.get("topic") or dw.get("topic_name") or "Technical Topic"
                 rec = dw.get("recommendation") or "Review fundamental architectural principles and solve targeted case scenarios."
-                elements.append(Paragraph(f"• <b>{t_name}:</b> {rec}", body_style))
+                elements.append(Paragraph(f"• <b>{_esc(t_name)}:</b> {_esc(rec)}", body_style))
             elements.append(Spacer(1, 8))
 
         study_plan = feedback.get("targeted_study_plan_next_48h", [])
@@ -427,7 +458,7 @@ class PDFDossierExporter:
                 timeframe = step.get("timeframe") or f"Block {idx}"
                 action = step.get("action_item") or step.get("action") or step.get("task") or "Targeted revision."
                 exercise = step.get("practice_exercise") or step.get("exercise") or "Solve practical exercises."
-                elements.append(Paragraph(f"<b>[{timeframe}]</b> {action} — <i>Exercise:</i> {exercise}", body_style))
+                elements.append(Paragraph(f"<b>[{_esc(timeframe)}]</b> {_esc(action)} — <i>Exercise:</i> {_esc(exercise)}", body_style))
                 elements.append(Spacer(1, 3))
         else:
             elements.append(Paragraph("<i>Detailed feedback and study roadmap will populate upon completing Step 4 test.</i>", body_style))
@@ -558,12 +589,12 @@ class PDFDossierExporter:
         # Metadata Strip
         meta_data = [
             [
-                Paragraph(f"<b>Candidate:</b> {candidate_name}", body_style),
-                Paragraph(f"<b>Target Role:</b> {role_title}", body_style),
-                Paragraph(f"<b>Target Firm:</b> {company_name or 'Enterprise Partner'}", body_style),
+                Paragraph(f"<b>Candidate:</b> {_esc(candidate_name)}", body_style),
+                Paragraph(f"<b>Target Role:</b> {_esc(role_title)}", body_style),
+                Paragraph(f"<b>Target Firm:</b> {_esc(company_name or 'Enterprise Partner')}", body_style),
             ],
             [
-                Paragraph(f"<b>Candidate ID:</b> {c_details.get('candidate_id', 'DM274094')}", body_style),
+                Paragraph(f"<b>Candidate ID:</b> {_esc(c_details.get('candidate_id') or 'N/A')}", body_style),
                 Paragraph(f"<b>Evaluation Date:</b> {datetime.now().strftime('%Y-%m-%d')}", body_style),
                 Paragraph("<b>Audit Status:</b> Verified Strategic Fit Analysis", body_style),
             ]
@@ -625,11 +656,11 @@ class PDFDossierExporter:
         dec_color = colors.HexColor("#065F46") if decision in ["STRONG HIRE", "SHORTLIST"] else colors.HexColor("#991B1B")
         dec_box_data = [
             [
-                Paragraph(f"<b>CORPORATE RECRUITMENT DECISION:</b> <font color='{dec_color.hexval()}'><b>{decision}</b></font>", section_h2),
+                Paragraph(f"<b>CORPORATE RECRUITMENT DECISION:</b> <font color='{dec_color.hexval()}'><b>{_esc(decision)}</b></font>", section_h2),
             ],
             [
-                Paragraph(f"<b>Governing Benchmark Rule:</b> {rule_trig}<br/>"
-                          f"<b>Alternative Role Routing Recommendation:</b> {alt_role}", body_style)
+                Paragraph(f"<b>Governing Benchmark Rule:</b> {_esc(rule_trig)}<br/>"
+                          f"<b>Alternative Role Routing Recommendation:</b> {_esc(alt_role)}", body_style)
             ]
         ]
         dec_table = Table(dec_box_data, colWidths=[530])
@@ -670,16 +701,16 @@ class PDFDossierExporter:
             status = str(item.get("status") or "Matched")
             
             if "Match" in status:
-                st_p = Paragraph(f"<b>{status}</b>", tag_matched)
+                st_p = Paragraph(f"<b>{_esc(status)}</b>", tag_matched)
             elif "Pref" in status:
-                st_p = Paragraph(f"<b>{status}</b>", tag_amber)
+                st_p = Paragraph(f"<b>{_esc(status)}</b>", tag_amber)
             else:
-                st_p = Paragraph(f"<b>{status}</b>", tag_gap)
+                st_p = Paragraph(f"<b>{_esc(status)}</b>", tag_gap)
 
             req_rows.append([
-                Paragraph(req_name, body_style),
-                Paragraph(cat, body_style),
-                Paragraph(evidence, body_style),
+                Paragraph(_esc(req_name), body_style),
+                Paragraph(_esc(cat), body_style),
+                Paragraph(_esc(evidence), body_style),
                 st_p
             ])
 
@@ -705,7 +736,7 @@ class PDFDossierExporter:
         # -------------------------------------------------------------------------
         elements.append(Paragraph("3. Executive Strategic Narrative", section_h1))
         narrative = fit_data.get("strategic_narrative") or "The candidate demonstrates foundational technical and analytical capabilities aligned with the target profile. Structured preparation and project reinforcement are recommended to maximize placement performance."
-        elements.append(Paragraph(narrative, body_style))
+        elements.append(Paragraph(_esc(narrative), body_style))
         elements.append(Spacer(1, 14))
 
         # -------------------------------------------------------------------------
@@ -721,7 +752,7 @@ class PDFDossierExporter:
                     gap_text = gap.get("gap") or gap.get("description") or str(gap)
                 else:
                     gap_text = str(gap)
-                elements.append(Paragraph(f"• <b>{gap_text}</b>", body_style))
+                elements.append(Paragraph(f"• <b>{_esc(gap_text)}</b>", body_style))
                 elements.append(Spacer(1, 3))
         else:
             elements.append(Paragraph("<i>No critical disqualifying gaps identified against mandatory role requirements.</i>", body_style))

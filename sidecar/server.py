@@ -10,7 +10,7 @@ import json
 import logging
 import os
 import sys
-from typing import Optional
+from typing import Any, Dict, Optional
 
 # Ensure project root is in sys.path
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -469,7 +469,15 @@ async def load_session(request: Request) -> JSONResponse:
     if state:
         GLOBAL_ORCHESTRATOR.session_id = sess_id
         GLOBAL_ORCHESTRATOR.state = state
-        return JSONResponse({"status": "success", "state": state})
+        payload: Dict[str, Any] = {"status": "success", "state": state}
+        # Saved checklist progress lives in curriculum_plans, not in the session state.
+        plan_row = DatabaseManager.get_curriculum_plan(sess_id)
+        if plan_row:
+            payload["curriculum_progress"] = {
+                "checked_items": plan_row.get("checked_items_list", []),
+                "days_completed": plan_row.get("days_completed", 0),
+            }
+        return JSONResponse(payload)
     return JSONResponse({"error": "Session not found"}, status_code=404)
 
 

@@ -1414,6 +1414,7 @@
       testResults: null,
       feedback: null,
       curriculum: null,
+      curriculumChecked: new Set(),  // checklist ids saved on the server (task_<day>_<task>)
       userAnswers: {},
       flaggedQuestions: {},
       currentMcqIndex: 0,
@@ -1859,6 +1860,7 @@
       appState.testResults = null;
       appState.feedback = null;
       appState.curriculum = null;
+      appState.curriculumChecked = new Set();
       resetStepBadges();
       renderFitReport();
       renderQuestionBank();
@@ -2475,6 +2477,7 @@
           }),
         }).then(r => r.json());
         appState.curriculum = currRes.curriculum;
+        appState.curriculumChecked = new Set();
 
         renderDiagnostics();
         renderCurriculum();
@@ -2611,7 +2614,7 @@
           <div class="space-y-2 pt-1">
             ${tasks.map((task, tIdx) => {
               const taskId = `task_${dIdx}_${tIdx}`;
-              const isDone = (typeof task === 'object' && task.completed);
+              const isDone = appState.curriculumChecked.has(taskId) || (typeof task === 'object' && !!task.completed);
               return `
                 <div id="row_${taskId}" class="task-row flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs hover:border-slate-300 transition ${isDone ? 'task-completed' : ''}">
                   <input type="checkbox" id="${taskId}" onchange="toggleTask(${dIdx + 1}, '${taskId}', this.checked)" ${isDone ? 'checked' : ''} class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-0 cursor-pointer shrink-0" />
@@ -2664,6 +2667,10 @@
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.error || `Progress not saved (HTTP ${res.status})`);
+        }
+        const saved = await res.json().catch(() => ({}));
+        if (saved.progress && Array.isArray(saved.progress.checked_items)) {
+          appState.curriculumChecked = new Set(saved.progress.checked_items);
         }
         updateCurriculumProgress();
         showToast("Progress synchronized to SQLite database", "info");
@@ -2982,7 +2989,9 @@
           appState.onlineTest = res.state.online_test;
           appState.testResults = res.state.test_results;
           appState.feedback = res.state.feedback;
-          appState.curriculum = res.state.curriculum;
+          // The orchestrator stores the plan as curriculum_plan; older states may use curriculum.
+          appState.curriculum = res.state.curriculum_plan || res.state.curriculum || null;
+          appState.curriculumChecked = new Set((res.curriculum_progress && res.curriculum_progress.checked_items) || []);
           renderFitReport();
           renderQuestionBank();
           renderOnlineTest();
@@ -3009,6 +3018,7 @@
         appState.testResults = null;
         appState.feedback = null;
         appState.curriculum = null;
+      appState.curriculumChecked = new Set();
         appState.userAnswers = {};
         appState.flaggedQuestions = {};
         for (let i = 1; i <= 6; i++) {

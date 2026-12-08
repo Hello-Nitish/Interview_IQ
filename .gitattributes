@@ -6,3 +6,5 @@
 *.jpeg binary
 *.ico binary
 *.onnx binary
+*.woff2 binary
+*.woff binary

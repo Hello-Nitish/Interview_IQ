@@ -464,7 +464,8 @@ class TestR18NoSeededAnalysisState(unittest.TestCase):
         assignments = re.findall(r"appState\.\w+\s*=\s*([^;]+);", body)
         self.assertTrue(assignments)
         for value in assignments:
-            self.assertIn(value.strip(), ("null", "{}"), f"seeded value found: {value}")
+            # Empty containers only: null, an empty object, or an empty Set (saved checklist ids).
+            self.assertIn(value.strip(), ("null", "{}", "new Set()"), f"seeded value found: {value}")
 
     def test_no_hardcoded_exam_result_or_answers(self):
         self.assertNotIn("percentage: 87", self.html)
