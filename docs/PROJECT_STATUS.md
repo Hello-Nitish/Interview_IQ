@@ -1,16 +1,66 @@
-# InterviewIQ — Project Status Tracker
+# 🚀 Project Status & Knowledge Transfer — InterviewIQ
 
-**Last Updated:** 2026-12-04
-**Branch / Commit:** `main` @ `429ace9` (in sync with `origin/main`)
-**Stack:** Go + Wails v2 shell → Python sidecar (Starlette/Uvicorn, DirectML probe with CPU fallback) → multi-agent Gemini pipeline + SQLite
-**Shipped UI:** `frontend/dist/index.html` (vanilla JS SPA served by the sidecar; launched by `launch.bat`)
-**Tests:** 115 of 115 passing (`unittest discover`, 4.9 s, measured 2026-12-04)
-**Scoring Invariants (unchanged):** Composite = 0.45 × Fit + 0.55 × Test; Technical Match = (Matched / Total Mandatory) × 100
-**Active Blockers:** One decision needed on frontend ownership (see below). No other blockers.
+**Last Updated**: 2026-12-07T12:56:14Z
+**Branch / Commit**: `feat/e2e-high-fixes` @ `3fa42bc` (6 commits ahead of `origin/feat/e2e-high-fixes`, not pushed; `main` @ `96b7da7`)
+**Rollback Checkpoint**: `ckpt/pre-sop-cleanup` → `d69e3bb` (state before the SOP cleanup commit `3fa42bc`). Restore with `/version-control rollback`.
+**Environment**: Development (Windows 11; start with `launch.bat`)
 
 ---
 
-## Complete Phase Matrix
+## 1. System Architecture & Active State
+- **Core Stack**: Go + Wails v2 desktop shell → Python sidecar (Starlette/Uvicorn, DirectML probe with CPU fallback) → multi-agent Gemini pipeline. SQLite (WAL) persistence. Shipped UI is vanilla JS in `frontend/dist/index.html`, served by the sidecar.
+- **Active Orchestration / Skills Used**: `/sop` (cleanup pass 2026-12-06), `/testing`, `/project-kt`.
+- **Key Modules**:
+  - `sidecar/server.py`: routes under `/api/*`; bearer auth from `INTERVIEWIQ_TOKEN` (or `--token`); 4 MB JSON body cap (413); document allow-list PDF, DOCX, TXT, MD (415 otherwise).
+  - `utils/database.py`: SQLite persistence. Curriculum checklist ids are `task_<dayIndex>_<taskIndex>` and are validated against the stored plan.
+  - `agents/company_intel_agent.py`: curated profiles for Amazon, Google, McKinsey, Goldman Sachs and Microsoft, matched only by each firm's own whole-word names. Other firms are synthesised.
+  - `utils/heuristic_extractors.py`: deterministic section splitting and resume/JD extraction.
+  - `utils/parse_readability.py`: deterministic parse-readability check for uploaded resumes.
+  - `internal/sidecar/manager.go`, `client.go`: sidecar process manager (bounded startup wait, token passed by environment) and HTTP client.
+  - `app.go`: Wails bindings. `SelectResumeFile` is used by the React scaffold.
+  - `frontend/src`: React scaffold. Not built or run in this environment; not re-verified.
+
+## 2. Verified Test Baselines (The Iron Law Proof)
+- **Python suite**: `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"` → `Ran 222 tests in 8.266s`, `OK` (exit 0), measured 2026-12-06 on commit `3fa42bc`. `requirements.txt` was edited after this run; `pip install --dry-run` resolves it. The suite was not re-run after that edit.
+- **Go**: `go vet ./...` exit 0. `go test ./... -count=1`: `ok interviewiq` (2 tests) and `ok interviewiq/internal/sidecar` (8 tests).
+- **Inline UI script**: `node --check` passes.
+- **Lint**: pyflakes reports one kept finding: `utils/pdf_exporter.py:199`, `question_bank` assigned and never used.
+- **Launcher**: the token-generation line was run in isolation and gives a 32-character value. The full `launch.bat` was not run end to end.
+
+## 3. Active Invariants (DO NOT BREAK)
+- Composite = 0.45 × Fit + 0.55 × Test. Technical Match = (Matched / Total Mandatory) × 100.
+- Gemini pacer ≤ 12 RPM; two-tier SHA-256 cache.
+- `/health` stays unauthenticated: `launch.bat` and the Go manager probe it. Every other `/api/*` route requires the bearer token when one is configured.
+- The vanilla UI (`frontend/dist/index.html`) stays canonical. `frontend/vite.config.ts` builds into `frontend/dist` with `emptyOutDir: true`, which would delete the shipped UI. Do not run that build until its output folder is moved.
+- Do not touch `data/` or `.env`. Both are git-ignored.
+- Commit only when asked. Commit messages end with the `Co-Authored-By` line used in this project.
+
+## 4. Current Work in Progress & Blockers
+- **In progress**: none. The 2026-12-06 SOP testing and cleanup pass is complete and committed as `3fa42bc`. The working tree is clean.
+- **Not pushed**: 6 commits exist only locally on `feat/e2e-high-fixes`.
+- **Open decisions**:
+  1. Demo fallback in `frontend/dist/index.html` shows a fixed candidate when the sidecar is unreachable. Policy not decided.
+  2. `data/interviewiq.db` holds 1,598 sessions, many from test runs. Not purged; deletion needs the user's approval.
+  3. Whether and when to push the branch.
+- **Resolved since the 2026-12-04 status**: frontend ownership. The vanilla UI stays canonical, per the user's instruction.
+
+## 5. Next Immediate Actionable Tasks
+1. [ ] Decide the demo-fallback policy (Section 4, item 1).
+2. [ ] Browser-test the flows not yet covered: 30-MCQ exam, curriculum checklist persistence, PDF export, Ctrl+K and Ctrl+B, 390 px layout, dropzone.
+3. [ ] Restore saved curriculum checkmarks on session reload. No route returns `checked_items` to the UI, so checks disappear after a restore. Found during the 2026-12-06 review; not fixed.
+4. [ ] Check the PDF dossier. `utils/pdf_exporter.py:199` builds `question_bank` but never uses it. Confirm whether a question-bank section is missing from the dossier.
+5. [ ] Re-check the open items in `docs/PRODUCTION_READINESS_REPORT.md` against `3fa42bc`. S1, S4, S5 and S7 were addressed in that commit; the rest have not been re-checked.
+6. [ ] Re-verify the ATS plan (`docs/ATS_RESEARCH_AND_NEXT_PHASE.md`) before starting its remaining items: scanned-PDF detection, layout checks, bullet rewrites, labelled evaluation set, retention and delete.
+
+**Where to resume**
+1. Run the Python suite command in Section 2. Expect `Ran 222 tests` and `OK`.
+2. Launch with `launch.bat` in the project root.
+3. Start with task 1 (decision) and task 2 (browser tests).
+
+---
+
+## Appendix A. Phase Matrix (carried forward from the 2026-12-04 status, updated)
+
 
 | Phase | Description | Status | Deliverables |
 |---|---|---|---|
@@ -45,7 +95,7 @@
 | **Phase 25D** | Output Quality Verification | ✅ Verified | `utils/quality_controller.py` |
 | **Phase 25E** | Header Badge Removal & Disclaimer | ✅ Verified | Advisory disclaimer footer |
 | **Phase 26** | University LMS Integration (LTI 1.3) | 🗄️ Dropped (2026-12-04) | Not pursued: InterviewIQ is an unofficial student-built application |
-| **Phase 26 (new)** | Input Trust & ATS Analysis (Phases A–E) | 📋 **Next — Planned, not started** | See `docs/ATS_RESEARCH_AND_NEXT_PHASE.md` and KT Section 10.2 |
+| **Phase 26 (new)** | Input Trust & ATS Analysis (Phases A–E) | 🔄 **In progress** | Parse-readability check, parser preview UI, keyword coverage report (commits `9121aab`, `f97b18e`, `39a3a0c`, `a7e3275`). Remaining items per `docs/ATS_RESEARCH_AND_NEXT_PHASE.md`; not re-verified against the plan |
 | **Phase 27** | Desktop Architecture (Go + Wails + Python DirectML sidecar) | ✅ Verified | `main.go`, `app.go`, `internal/sidecar/*`, `sidecar/`, React scaffold in `frontend/src` |
 | **Phase 28** | Real-Time WebRTC Audio & Sentiment Waveforms | 📋 Planned | Full-duplex streaming, live vocal tone and pitch |
 | **Phase 29** | Recruiter Dispatch & ATS Webhooks | 📋 Planned | Greenhouse, Lever, Workday; batch dossier dispatch |
@@ -59,56 +109,16 @@
 | **Backlog** | LoRA / PEFT domain adapters | 📋 Unscheduled | Quantitative finance, clinical research, corporate law rubrics |
 
 *Phase numbers 33–36 were assigned in the 2026-12-04 KT update. The commits are listed in Section "Recent Commits" below.*
+| **Phase 37** | SOP testing & cleanup pass (2026-12-06) | ✅ Completed | Ten defect groups fixed with regression tests; dead code removed; sidecar token via env; Go startup deadlock fixed (`3fa42bc`) |
 
----
+## Appendix B. Recent Commits (since `429ace9`)
 
-## Current Project Status
-- **Engineering:** Desktop stack is the product. The sidecar serves the shipped UI and the full pipeline: onboarding (`strategic_only` or `complete`), fit report, question bank, 30-MCQ exam, voice simulator, unified readiness, 7-day curriculum, PDF dossier, and document upload (PDF, DOCX, text).
-- **Testing:** 151 of 151 tests pass in about 7 s. Suites: functional matrix (17 cases), non-functional (7), sidecar API, agents, quota and cache, database, PDF, speech, timer and proctor, domain vocabulary, quality controller, micro-curriculum, company intel, integration, UAT journeys, desktop stack configuration, and the 2026-12-04 UAT regression file (`tests/test_uat_regression.py`, 34 tests: R1–R15).
-- **UAT (2026-12-04):** 15 defects fixed and pinned by regression tests (see `docs/ATS_RESEARCH_AND_NEXT_PHASE.md` §4). Browser UAT covered candidate intake, the strategic fit panel and the XSS and token paths. Not yet browser-tested: 30-MCQ exam, curriculum persistence, PDF export, Ctrl+K and Ctrl+B, 390 px layout, dropzone.
-- **Security:** no secrets in the repo. Key is user-supplied and held in memory. Sidecar requires a bearer token. Uploads are parsed in memory.
-- **Design:** white corporate theme, Emil motion tokens, WCAG 2.5.5 touch targets, WCAG AAA text contrast.
-- **API Quota:** free-tier safe. Pacer ≤ 12 RPM; two-tier SHA-256 cache.
-- **Tooling:** development moved from Antigravity to **Claude Code** (see KT Section 11).
-
----
-
-## Open Decisions and Blockers
-1. **Frontend ownership (decision needed).** `frontend/vite.config.ts` writes the React build to `frontend/dist` with `emptyOutDir: true`. That folder also holds the shipped `index.html` and is embedded by `main.go`. Running the React build will delete the shipped UI. Recommended: keep the vanilla UI canonical until the React port reaches parity, or move the React build to its own folder.
-2. **React scaffold unverified.** `frontend/node_modules` is absent. `frontend/src` has not been built or run in this environment.
-3. **Streamlit legacy is not archived here.** Files were deleted in Session #28. Recover from git history if needed.
-
----
-
-## Recent Commits (since the Session #31 entry)
 | Commit | Date | Summary |
 |---|---|---|
-| `b008284` | 2026-11-22 | Functional and non-functional test matrix; orchestrator step methods; SQLite connection fix; PDF state fallbacks |
-| `d608c85` | 2026-11-22 | Favicon route (204 + SVG data URI) |
-| `cdaa1fe` | 2026-11-22 | PDF and DOCX ingestion for resume and JD |
-| `0baceca` | 2026-11-22 | Emil Kowalski motion system across pages, sections, controls |
-| `429ace9` | 2026-11-23 | Performance pass: dead code removed, unused imports purged, snapshot indexes added |
-
----
-
-## Next Phase: Input Trust & ATS Analysis (Phase 26, replaces the dropped LMS phase)
-**Goal:** make the uploaded document and its analysis trustworthy, then add explainable keyword analysis and qualitative review.
-
-**Before starting, the user must decide:**
-- Blocker 1 (frontend ownership) and blocker 5 (demo fallback data), per KT Section 10.1.
-
-**Work items (Phases A–E):** DOCX reading order (done 2026-12-04); "what the parser sees" preview; scanned-PDF detection; layout risk checks; synonym table and keyword coverage report; deterministic bullet checks and source-cited rewrites; labelled evaluation set; retention and delete for stored resumes. Full plan in `docs/ATS_RESEARCH_AND_NEXT_PHASE.md` and KT Section 10.2.
-
-**Done when:** DOCX fixture tests pass, the parser preview and coverage report are visible in the UI, labelled-set metrics are recorded, and all 151 existing tests still pass.
-
----
-
-## Where to Resume (Instructions for the Next Session / Developer)
-1. Read `docs/KT_DOCUMENT.md` Sections 10 and 11.
-2. Verify tests:
-   ```powershell
-   .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
-   ```
-   Expect `Ran 151 tests` and `OK`.
-3. Launch the desktop app by double-clicking `launch.bat` in the project root.
-4. Frontend ownership is decided: the vanilla UI (`frontend/dist/index.html`) stays canonical until the React port reaches parity. Start Phase A of the Input Trust plan.
+| `3fa42bc` | 2026-12-06 | SOP cleanup: sidecar auth and body caps, curriculum checklist validation, company matching, Go startup fix, dead-code removal, regression tests |
+| `d69e3bb` | 2026-12-06 | Production readiness report |
+| `a7e3275` | 2026-12-05 | Keep all-caps skill lines in keyword coverage |
+| `39a3a0c` | 2026-12-05 | Explainable keyword coverage report |
+| `f97b18e` | 2026-12-05 | Parse check and extracted text for uploaded resumes |
+| `9121aab` | 2026-12-05 | Deterministic parse-readability check for resumes |
+| `96b7da7` | 2026-12-04 | Fix six high-severity E2E defects and commit pending work (base of this branch; on `main`) |

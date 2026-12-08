@@ -1662,13 +1662,20 @@ Executed the complete user-mandated Multi-Agent Orchestration Framework:
    - Confirm all 151 tests pass with zero failures.
 4. **Before the next phase:** get the frontend-ownership decision (KT Section 10.1, blocker 1), then continue Phase A (parser preview, scanned-PDF detection, layout checks).
 
+## 2026-12-06 — SOP testing and cleanup pass (commit `3fa42bc`)
 
-
-
-
-
-
-
-
-
-
+- **Scope:** `/testing` across the Python code, the shipped UI and the Go shell, then `/sop` fixes.
+- **Bugs fixed** (each has a test in `tests/test_regressions_2026_12_06.py`):
+  - Sidecar: malformed JSON returns 400 (was 500); JSON bodies over 4 MB return 413; document upload allow-list returns 415; PDF export with no analysis returns 400.
+  - Curriculum toggle: unknown task ids are rejected and not stored; `days_completed` is computed from the stored plan; a non-integer `day_number` returns 400.
+  - Section splitter: a single caps token such as `SQL` stays in its section.
+  - Company intel: cross-firm aliases removed (BCG no longer maps to McKinsey; "bank" no longer maps to Goldman).
+  - UI: curriculum reads `activities`; a rejected toggle rolls back and shows the error; dead `handleResumeFileUpload` removed; `.doc` removed from the file pickers.
+  - Go: sidecar startup no longer deadlocks when `/health` never answers; no predictable token fallback; token passed by environment; session ids path-escaped; resume read errors reported.
+- **Security:** the sidecar reads its token from `INTERVIEWIQ_TOKEN`. `launch.bat` generates a fresh token per launch. Checked against a live sidecar: 401 without a token, 403 with a wrong one, 200 with the right one.
+- **Cleanup:** removed unused `run_text`, `generate_text`, `toggle_curriculum_asset`, `get_onnx_execution_providers`, `get_all_topics`, `get_blacklisted_models`, `reset_model_registry`, and unused imports and parameters. `requirements.txt` now lists starlette, uvicorn, pypdfium2 and pdfminer.six; streamlit removed.
+- **Tests updated:** five existing tests asserted the old behaviour and now assert the new rule (BCG and JPMorgan mappings, malicious toggle expects 404, functional toggle uses real ids, stress test seeds plans).
+- **Verification:** `Ran 222 tests` `OK`; Go `vet` and `test` pass (10 tests); inline UI script passes `node --check`; pyflakes leaves one kept finding (`utils/pdf_exporter.py:199`).
+- **Not fixed / flagged:** saved curriculum checkmarks are not returned on reload; the PDF dossier may be missing a question-bank section; the demo-fallback policy is undecided; the Go-to-sidecar handoff was not run end to end.
+- **Git:** committed `3fa42bc` on `feat/e2e-high-fixes`. Not pushed. Checkpoint `ckpt/pre-sop-cleanup` → `d69e3bb`.
+- **Status doc:** `docs/PROJECT_STATUS.md` rewritten in the standard schema on 2026-12-07; the phase matrix moved to Appendix A.
