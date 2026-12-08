@@ -33,7 +33,7 @@ PAGE_NUMBER = re.compile(r"^(?:page\s*)?\d{1,3}(?:\s*(?:of|/)\s*\d{1,3})?$", re.
 DATE_LIKE = re.compile(
     r"^(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s*)?(?:19|20)\d{2}"
     r"|^(?:present|current|now)$|^\d{1,2}/(?:19|20)?\d{2}", re.IGNORECASE)
-LONE_LETTERS_OK = {"a", "i", "&", "-", "|", "•", "·", "/"}
+LONE_LETTERS_OK = {"a", "i", "&", "-", "|", "\u2022", "\u00b7", "/"}
 PASSWORD_MESSAGE = "This PDF is password-protected. Remove the password and upload it again."
 
 
@@ -295,7 +295,8 @@ def text_quality(text: str) -> float:
         return 0.2
     glued = sum(1 for t in letters if len(t) >= 16) / len(letters)
     singles = sum(1 for t in letters if len(t) == 1 and t.lower() not in LONE_LETTERS_OK) / len(letters)
-    junk_chars = sum(1 for ch in text if ch == "�" or "" <= ch <= "")
+    junk_chars = sum(1 for ch in text if ch == "\ufffd" or "\ue000" <= ch <= "\uf8ff")
+    junk_chars += 8 * len(re.findall(r"\(cid:\d+\)", text))  # unmapped glyph placeholders
     junk = junk_chars / max(1, len(text))
     return max(0.0, min(1.0, 1.0 - 3.0 * glued - 2.0 * singles - 5.0 * junk))
 

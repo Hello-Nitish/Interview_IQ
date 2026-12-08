@@ -20,12 +20,14 @@ from typing import Any, Dict, List, Tuple
 
 MAX_PDF_PAGES = 30
 
-ZERO_WIDTH = re.compile("[­​‌‍⁠﻿]")
-ICON_GLYPH = re.compile("[-�]")
-SMART_QUOTE_MAP = {"“": '"', "”": '"', "„": '"', "‘": "'", "’": "'", "‚": "'"}
-BULLET_CHARS = "•●▪■◦○◆◇►▶➤➢✓✔☐▫‣⁃∙·*–—"
+ZERO_WIDTH = re.compile("[\u00ad\u200b\u200c\u200d\u2060\ufeff]")
+ICON_GLYPH = re.compile("[\ue000-\uf8ff\ufffd]")
+# pdfminer writes "(cid:127)" for a glyph with no Unicode mapping (bullets, icons in some fonts).
+UNMAPPED_GLYPH = re.compile(r"\(cid:\d+\)")
+SMART_QUOTE_MAP = {"\u201c": '"', "\u201d": '"', "\u201e": '"', "\u2018": "'", "\u2019": "'", "\u201a": "'"}
+BULLET_CHARS = "\u2022\u25cf\u25aa\u25a0\u25e6\u25cb\u25c6\u25c7\u25ba\u25b6\u27a4\u27a2\u2713\u2714\u2610\u25ab\u2023\u2043\u2219\u00b7*\u2013\u2014"
 LEADING_BULLET = re.compile(r"^[ \t]*[" + re.escape(BULLET_CHARS) + r"][ \t]*", re.MULTILINE)
-INLINE_SEPARATOR = re.compile(r"[ \t]+[•●▪·∙][ \t]+")
+INLINE_SEPARATOR = re.compile(r"[ \t]+[\u2022\u25cf\u25aa\u00b7\u2219][ \t]+")
 LINE_WRAP_HYPHEN = re.compile(r"([A-Za-z]{2,})-\n[ \t]*([a-z]{2,})")
 PAGE_NUMBER_LINE = re.compile(r"^(?:page\s*)?\d{1,3}(?:\s*(?:of|/)\s*\d{1,3})?$", re.IGNORECASE)
 MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
@@ -258,9 +260,12 @@ class DocumentParser:
         stats = {"icon_glyphs": 0, "smart_quotes": 0, "bullets": 0, "rejoined_words": 0}
         if not text:
             return "", stats
-        clean = text.replace("\x00", "").replace(" ", " ").replace("\r\n", "\n").replace("\r", "\n")
-        stats["icon_glyphs"] = len(ICON_GLYPH.findall(clean))
+        clean = text.replace("\x00", "").replace("\u00a0", " ").replace("\r\n", "\n").replace("\r", "\n")
+        stats["icon_glyphs"] = len(ICON_GLYPH.findall(clean)) + len(UNMAPPED_GLYPH.findall(clean))
         clean = ICON_GLYPH.sub("", clean)
+        # A line that starts with an unmapped glyph almost always starts with a bullet.
+        clean = re.sub(r"(?m)^([ \t]*)\(cid:\d+\)[ \t]*", r"\1- ", clean)
+        clean = UNMAPPED_GLYPH.sub("", clean)
         clean = ZERO_WIDTH.sub("", clean)
         clean = unicodedata.normalize("NFKC", clean)
         stats["smart_quotes"] = sum(clean.count(q) for q in SMART_QUOTE_MAP)
