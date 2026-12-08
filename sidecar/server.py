@@ -50,6 +50,7 @@ from utils.database import DatabaseManager
 from utils.pdf_exporter import PDFDossierExporter
 from utils.document_parser import DocumentParser
 from utils.parse_readability import analyze_parse_readability
+from utils.audit_log import audit
 from utils.keyword_coverage import analyze_keyword_coverage
 
 # Global token storage
@@ -63,11 +64,14 @@ def verify_bearer_auth(request: Request) -> Optional[JSONResponse]:
         return None  # Dev mode without token restriction
 
     auth_header = request.headers.get("Authorization", "")
+    client = request.client.host if request.client else None
     if not auth_header.startswith("Bearer "):
+        audit("auth_failure", reason="missing_token", path=request.url.path, method=request.method, client=client)
         return JSONResponse({"error": "Unauthorized: Missing Bearer Token"}, status_code=401)
 
     token = auth_header[7:].strip()
     if token != EXPECTED_BEARER_TOKEN:
+        audit("auth_failure", reason="invalid_token", path=request.url.path, method=request.method, client=client)
         return JSONResponse({"error": "Forbidden: Invalid Bearer Token"}, status_code=403)
 
     return None
@@ -136,6 +140,7 @@ async def validate_api_key(request: Request) -> JSONResponse:
         return JSONResponse({"valid": False, "message": "API key cannot be empty"}, status_code=400)
 
     is_valid, msg = APIQuotaManager.validate_api_key(key)
+    audit("api_key_validated", valid=bool(is_valid))  # never the key itself
     if is_valid:
         GLOBAL_ORCHESTRATOR.set_api_key(key)
         active_model = APIQuotaManager.get_active_model()
