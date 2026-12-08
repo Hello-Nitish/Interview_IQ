@@ -111,10 +111,18 @@ class CoverageReportTests(unittest.TestCase):
         self.assertEqual(summary["keyword_coverage_pct"], round(found / scored * 100, 1))
 
     def test_phrase_split_across_lines_does_not_match(self):
-        resume = "Skills\nREST\nAPIs"
-        jd = "Mandatory:\n- REST APIs"
+        # A phrase with no named skill term must sit on one line.
+        resume = "Skills\nTeam\nleadership"
+        jd = "Mandatory:\n- Team leadership"
         report = analyze_keyword_coverage(resume, jd)
-        self.assertEqual(_row(report["mandatory"], "REST APIs")["status"], "missing")
+        self.assertEqual(_row(report["mandatory"], "Team leadership")["status"], "missing")
+
+    def test_named_skill_in_a_requirement_is_credited_on_its_own(self):
+        # 'REST APIs' names the skill REST; a resume line listing REST counts for it.
+        report = analyze_keyword_coverage("Skills\nREST\nAPIs", "Mandatory:\n- REST APIs")
+        row = _row(report["mandatory"], "REST APIs")
+        self.assertEqual(row["status"], "found")
+        self.assertEqual([t["term"] for t in row["terms"]], ["REST"])
 
     def test_all_caps_skill_line_is_still_matched(self):
         # 'SQL' is all caps and short, so the section parser sees it as a heading; it must still match.

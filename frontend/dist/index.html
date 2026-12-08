@@ -403,6 +403,26 @@
         scroll-behavior: auto !important;
       }
     }
+
+    /* Narrow screens (M5): the sidebar is an off-canvas drawer over the content, closed by default.
+       Wide screens keep the collapsible column (toggleSidebar adds -ml-72). */
+    #sidebarBackdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.35); z-index: 40; }
+    @media (max-width: 1023px) {
+      #mainSidebar {
+        position: fixed; left: 0; top: 0; bottom: 0; z-index: 50; margin-left: 0 !important;
+        transform: translateX(-100%); transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+      #mainSidebar.sidebar-open { transform: translateX(0); box-shadow: 0 10px 40px rgba(15, 23, 42, 0.25); }
+      #sidebarBackdrop.sidebar-open { display: block; }
+    }
+    @media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+      #mainSidebar { transition: none; }
+    }
+    /* Touch screens: 44 px targets (WCAG 2.5.5); checkboxes at least 24 px (WCAG 2.5.8). */
+    @media (pointer: coarse) {
+      button, a[href], select, summary { min-height: 44px; }
+      input[type="checkbox"], input[type="radio"] { min-width: 24px; min-height: 24px; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex bg-[#F8FAFC] text-[#334155]">
@@ -410,6 +430,7 @@
   <!-- ========================================================================= -->
   <!-- 1. LEFT ENTERPRISE SIDEBAR (INVERTED L-SHAPE CHROME)                      -->
   <!-- ========================================================================= -->
+  <div id="sidebarBackdrop" onclick="setSidebarDrawer(false)" aria-hidden="true"></div>
   <aside id="mainSidebar" class="w-72 bg-white border-r border-slate-200 flex flex-col justify-between h-screen sticky top-0 z-30 select-none transition-all duration-200 shrink-0">
     <div class="p-4 flex flex-col h-full">
       
@@ -626,9 +647,9 @@
           </div>
 
           <!-- Role Benchmark Selector Preset -->
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
             <span class="text-xs font-semibold text-slate-500">Benchmark Preset:</span>
-            <select id="roleBenchmarkSelect" onchange="applyRoleBenchmark(this.value)" class="text-xs bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-slate-800 font-medium focus:outline-none focus:border-blue-500 shadow-sm cursor-pointer">
+            <select id="roleBenchmarkSelect" onchange="applyRoleBenchmark(this.value)" class="max-w-full min-w-0 text-xs bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-slate-800 font-medium focus:outline-none focus:border-blue-500 shadow-sm cursor-pointer">
               <option value="custom">Custom Evaluation</option>
               <option value="dist_sys" selected>Senior Distributed Systems Engineer (L5)</option>
               <option value="apm">Associate Product Manager (APM)</option>
@@ -800,7 +821,7 @@
             </div>
             <div class="min-w-0 flex-1">
               <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono truncate">Technical Capability</div>
-              <div id="techMatchScore" class="text-base font-bold text-slate-900 mt-0.5 truncate font-mono">-- / -- Skills</div>
+              <div id="techMatchScore" class="text-base font-bold text-slate-900 mt-0.5 break-words font-mono">-- / -- Skills</div>
               <div class="text-[10px] text-slate-500 font-mono mt-0.5 truncate">(Matched / Total) × 100</div>
             </div>
           </div>
@@ -1828,6 +1849,7 @@
 
     // Step Switcher
     function switchStep(stepNum) {
+      if (NARROW_QUERY.matches) setSidebarDrawer(false);  // close the drawer after choosing a step
       if (stepNum >= 2 && !appState.fitReport) {
         populateBenchmarkPreview(document.getElementById("roleBenchmarkSelect")?.value || "dist_sys");
       }
@@ -1901,8 +1923,20 @@
       });
     }
 
+    const NARROW_QUERY = window.matchMedia("(max-width: 1023px)");
+
+    // On narrow screens the sidebar is a drawer; on wide screens it collapses to the left.
+    function setSidebarDrawer(open) {
+      document.getElementById("mainSidebar").classList.toggle("sidebar-open", open);
+      document.getElementById("sidebarBackdrop").classList.toggle("sidebar-open", open);
+    }
+
     function toggleSidebar() {
       const sb = document.getElementById("mainSidebar");
+      if (NARROW_QUERY.matches) {
+        setSidebarDrawer(!sb.classList.contains("sidebar-open"));
+        return;
+      }
       sb.classList.toggle("-ml-72");
     }
 
@@ -2056,12 +2090,19 @@
       }
       const groupHtml = (title, group) => {
         const rows = (group.keywords || []).map((k) => {
-          const badge = k.status === "found"
-            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-            : k.status === "not_scored"
-              ? "bg-slate-50 text-slate-500 border-slate-200"
-              : "bg-rose-50 text-rose-700 border-rose-200";
-          const label = k.status === "found" ? "Found" : k.status === "not_scored" ? "Not scored" : "Missing";
+          const KW_STATUS = {
+            found: ["Found", "bg-emerald-50 text-emerald-700 border-emerald-200"],
+            partial: ["Partial", "bg-amber-50 text-amber-700 border-amber-200"],
+            not_scored: ["Not scored", "bg-slate-50 text-slate-500 border-slate-200"],
+            missing: ["Missing", "bg-rose-50 text-rose-700 border-rose-200"],
+          };
+          const [label, badge] = KW_STATUS[k.status] || KW_STATUS.missing;
+          // Sentence requirements list each named skill: found ones in green, missing ones in red.
+          const terms = Array.isArray(k.terms) && k.terms.length
+            ? `<div class="text-[11px] mt-0.5">${k.match === "any" ? '<span class="text-slate-400">Any of:</span> ' : ""}${
+                k.terms.map((t) => `<span class="${t.found ? "text-emerald-700" : "text-rose-700"}">${escapeHtml(t.term)}</span>`).join(", ")}</div>`
+            : "";
+          const note = k.note ? `<div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(k.note)}</div>` : "";
           const where = (k.locations || []).map((l) =>
             `${escapeHtml(l.section)}, line ${escapeHtml(l.line)}: &ldquo;${escapeHtml(l.excerpt)}&rdquo;`
           ).join("<br>");
@@ -2071,6 +2112,7 @@
                 <span class="text-xs font-medium text-slate-800 min-w-0 truncate">${escapeHtml(k.keyword)}</span>
                 <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${badge}">${label}</span>
               </div>
+              ${terms}${note}
               ${where ? `<div class="text-[11px] text-slate-500 mt-0.5">${where}</div>` : ""}
             </li>`;
         }).join("");
@@ -2882,6 +2924,7 @@
           toggleSidebar();
         } else if (e.key === "Escape") {
           closeCommandPalette();
+          setSidebarDrawer(false);
         } else if (appState.currentStep === 4 && appState.onlineTest) {
           const k = e.key.toUpperCase();
           if (["A", "B", "C", "D"].includes(k) && !e.ctrlKey && !e.metaKey) {

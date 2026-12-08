@@ -21,6 +21,8 @@ Regression tests for the Stage 2 defect fixes (2026-12-08).
   O8  The telemetry tooltip carried the full device driver string.
   S2  The Gemini key was always saved to localStorage; now only on 'Remember this key'.
   F1  Pipeline calls ignored HTTP errors and continued with undefined results.
+  K1  The keyword report matched whole JD sentences as one phrase, so 'Hands-on proficiency with
+      Docker, Kubernetes ...' style requirements were nearly always 'Missing' (0% next to a 60% fit).
 """
 
 import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
@@ -234,6 +236,44 @@ class UiSourceGuardTests(unittest.TestCase):
 
     def test_o8_device_tooltip_is_trimmed(self):
         self.assertIn("devName.length > 48", self.html)
+
+
+class K1SentenceRequirementTests(unittest.TestCase):
+    RESUME = ("Priya Sharma\nSkills\n- Languages: Python, SQL\n- Databases: PostgreSQL, Redis\n"
+              "Experience\n- Designed gRPC contracts between services.\n")
+
+    def _rows(self, jd):
+        from utils.keyword_coverage import analyze_keyword_coverage
+        report = analyze_keyword_coverage(self.RESUME, "Mandatory:\n" + jd)
+        return {r["keyword"]: r for r in report["mandatory"]["keywords"]}, report
+
+    def test_or_requirement_needs_one_named_skill(self):
+        rows, _ = self._rows("- 3+ years experience with Go or Python in production\n")
+        row = rows["3+ years experience with Go or Python in production"]
+        self.assertEqual(row["status"], "found")
+        self.assertEqual(row["match"], "any")
+
+    def test_some_named_skills_found_is_partial(self):
+        rows, report = self._rows("- Experience designing RESTful APIs and gRPC contracts\n")
+        row = rows["Experience designing RESTful APIs and gRPC contracts"]
+        self.assertEqual(row["status"], "partial")
+        self.assertEqual({t["term"]: t["found"] for t in row["terms"]}, {"gRPC": True, "RESTful APIs": False})
+        self.assertEqual(report["summary"]["keyword_coverage_pct"], 50.0)
+
+    def test_words_that_look_like_languages_are_not_languages(self):
+        from utils.keyword_coverage import _terms_in_requirement, _vocabulary, load_synonym_map
+        vocab = _vocabulary(load_synonym_map())
+        terms = lambda text: [t for t, _ in _terms_in_requirement(text, vocab, load_synonym_map())]
+        self.assertEqual(terms("Go-to-market collaboration with sales teams"), [])
+        self.assertEqual(terms("C-level stakeholder communication"), [])
+        self.assertEqual(sorted(terms("Strong C++ and Go skills")), ["C++", "Go"])
+        self.assertNotIn("C", terms("Strong C++ skills"))
+
+    def test_sentence_without_a_named_skill_is_left_for_review(self):
+        rows, _ = self._rows("- Collaborate across many global teams on long term roadmaps\n")
+        row = next(iter(rows.values()))
+        self.assertEqual(row["status"], "not_scored")
+        self.assertIn("Review this requirement by hand", row["note"])
 
 
 if __name__ == "__main__":
