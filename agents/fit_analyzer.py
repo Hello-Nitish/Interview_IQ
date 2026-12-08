@@ -259,6 +259,9 @@ Return a JSON object with this exact structure:
         return {
             "technical_match_pct": match_pct,
             "placement_readiness_score": readiness_score,
+            # L5: the offline readiness is a fixed formula, not an assessment; say so wherever it is shown.
+            "placement_readiness_basis": "offline_estimate",
+            "placement_readiness_note": "Offline estimate: 40 + 0.45 x technical match, kept between 40 and 88. It is not an AI review; add a Gemini key for a full assessment.",
             "summary": summary,
             "candidate_details": {
                 "name": candidate_name,

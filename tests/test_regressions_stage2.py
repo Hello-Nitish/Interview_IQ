@@ -15,6 +15,12 @@ Regression tests for the Stage 2 defect fixes (2026-12-08).
       company stayed at the default.
   N4  The keyword report showed 'SQL experience' for the requirement '3+ years of SQL experience'.
   L3  A GET to a POST-only API route returned an HTML 404 instead of 405.
+  L5  The offline readiness (40 + 0.45 x match) and default composite inputs (65, 70) were shown
+      as measured scores; the PDFs printed an invented decision, readiness 70 and culture 75.
+  L4  The header named the selected preset, not the role that was analysed.
+  O8  The telemetry tooltip carried the full device driver string.
+  S2  The Gemini key was always saved to localStorage; now only on 'Remember this key'.
+  F1  Pipeline calls ignored HTTP errors and continued with undefined results.
 """
 
 import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
@@ -167,6 +173,67 @@ class L3MethodNotAllowedTests(unittest.TestCase):
         status, _, data = _asgi("GET", "/api/does-not-exist")
         self.assertEqual(status, 404)
         self.assertIn("error", data)
+
+
+class L5ReadinessHonestyTests(unittest.TestCase):
+    def test_offline_fit_labels_its_readiness_as_an_estimate(self):
+        from agents.fit_analyzer import FitAnalyzerAgent
+        fit = FitAnalyzerAgent()._generate_failsafe_fit(
+            {"name": "Priya", "technical_skills": ["Python"]},
+            {"role_title": "Engineer", "mandatory_skills": ["Python", "SQL"]})
+        self.assertEqual(fit["placement_readiness_basis"], "offline_estimate")
+        self.assertIn("Offline estimate", fit["placement_readiness_note"])
+
+    def test_feedback_records_assumed_inputs_without_changing_the_formula(self):
+        from agents.feedback_agent import FeedbackAgent
+        fb = FeedbackAgent()._generate_failsafe_unified_feedback({}, {}, unified_topics=[])
+        self.assertTrue(fb["score_inputs"]["fit_score_assumed"])
+        self.assertTrue(fb["score_inputs"]["test_score_assumed"])
+        self.assertEqual(fb["overall_readiness_score"], round(0.45 * 65.0 + 0.55 * 70.0, 1))
+
+    def test_pdfs_print_missing_values_as_missing(self):
+        from utils.pdf_exporter import PDFDossierExporter
+        fit_text = _pdf_text(PDFDossierExporter.generate_fit_report_pdf({}, candidate_name="Priya"))
+        for invented in ("SHORTLIST", "Associate Business Analyst", "70.0%", "75.0%"):
+            self.assertNotIn(invented, fit_text)
+        self.assertIn("NOT DECIDED", fit_text)
+        self.assertIn("Not scored", fit_text)
+        dossier_text = _pdf_text(PDFDossierExporter.generate_dossier_pdf({"candidate_name": "Priya"}))
+        self.assertNotIn("SHORTLIST", dossier_text)
+        self.assertIn("Not scored", dossier_text)
+
+    def test_fit_report_marks_an_offline_readiness(self):
+        from utils.pdf_exporter import PDFDossierExporter
+        text = _pdf_text(PDFDossierExporter.generate_fit_report_pdf(
+            {"placement_readiness_score": 58.0, "placement_readiness_basis": "offline_estimate"}))
+        self.assertIn("58.0%", text)
+        self.assertIn("Offline estimate", text)
+
+
+class UiSourceGuardTests(unittest.TestCase):
+    """Source-level checks on the shipped UI (no browser harness in this suite)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = _html()
+
+    def test_s2_key_is_stored_only_when_remember_is_ticked(self):
+        self.assertIn('id="rememberKeyInput"', self.html)
+        self.assertIn('if (document.getElementById("rememberKeyInput").checked) {', self.html)
+        self.assertIn("function forgetApiKey()", self.html)
+        self.assertEqual(self.html.count('localStorage.setItem("interviewiq_api_key"'), 1)
+
+    def test_f1_pipeline_calls_check_http_status(self):
+        self.assertIn("const readJson = async (r) =>", self.html)
+        # Only key validation reads its 4xx body directly (it reports {valid, message}).
+        self.assertEqual(self.html.count(".then(r => r.json())"), 1)
+
+    def test_l4_breadcrumb_follows_the_analysed_role(self):
+        self.assertIn("function syncRoleLabel()", self.html)
+        self.assertEqual(self.html.count("syncRoleLabel();"), 2)
+
+    def test_o8_device_tooltip_is_trimmed(self):
+        self.assertIn("devName.length > 48", self.html)
 
 
 if __name__ == "__main__":

@@ -174,6 +174,21 @@ class FeedbackAgent(BaseAgent):
         unified_list.sort(key=lambda x: priority_order.get(x["priority"], 3))
         return unified_list
 
+    @staticmethod
+    def _score_inputs(fit_profile: dict, test_results: dict) -> dict:
+        """
+        Records where the two composite inputs came from. The composite formula is unchanged
+        (0.45 x Fit + 0.55 x Test); this only states when an input was a default (65 or 70) or the
+        offline estimate, so reports can label the score instead of presenting it as measured.
+        """
+        fit_profile = fit_profile or {}
+        test_results = test_results or {}
+        return {
+            "fit_score_assumed": "placement_readiness_score" not in fit_profile,
+            "fit_score_basis": fit_profile.get("placement_readiness_basis", "analysis"),
+            "test_score_assumed": "percentage" not in test_results,
+        }
+
     def generate_unified_feedback(self, fit_profile: dict, test_results: dict, question_bank: dict = None) -> dict:
         """
         Folds in Online Test results and Fit/Gap data to produce one combined readiness report
@@ -250,6 +265,7 @@ Return a JSON object with this exact structure:
             feedback_json["prioritized_topics_for_next_round"] = prioritized_for_next_round
             feedback_json["top_strengths"] = feedback_json.get("strengths_summary", [])
             feedback_json["targeted_study_plan_next_48h"] = feedback_json.get("prioritized_revision_plan", [])
+            feedback_json["score_inputs"] = self._score_inputs(fit_profile, test_results)
             return feedback_json
         except Exception as e:
             return self._generate_failsafe_unified_feedback(
@@ -319,6 +335,7 @@ Return a JSON object with this exact structure:
         return {
             "headline_verdict": f"Empirical Diagnostic Complete: Candidate scored {overall_score}/100 ({level}) across structural fit and advanced testing.",
             "overall_readiness_score": overall_score,
+            "score_inputs": self._score_inputs(fit_profile, test_results),
             "readiness_level": level,
             "fit_score": fit_score,
             "fit_gap_score": fit_score,

@@ -12,6 +12,13 @@ from reportlab.pdfgen import canvas
 from xml.sax.saxutils import escape as _xml_escape
 
 
+def _pct_cell(label: str, value, caption: str) -> str:
+    """A metric cell: the value as a percentage, or 'Not scored' when there is no value."""
+    shown = "Not scored" if value is None else "{:.1f}%".format(float(value))
+    return ("<font size=7 color='#64748B'>" + _esc(label) + "</font><br/><font size=14 color='#1E3A8A'><b>"
+            + _esc(shown) + "</b></font><br/><font size=7 color='#475569'>" + _esc(caption) + "</font>")
+
+
 def _esc(value) -> str:
     """Escapes text for ReportLab paragraph markup, so values such as 'R&D <Ops>' print as written
     and text from a resume or an LLM cannot inject markup (fonts, links) into the PDF."""
@@ -248,10 +255,17 @@ class PDFDossierExporter:
         
         tech_match = fit_data.get("technical_rating", {}).get("technical_match_pct") or fit_data.get("technical_match_pct", 0)
         exp_score = fit_data.get("experience_scoring", {}).get("awarded_points", 0)
-        decision = fit_data.get("decision_engine", {}).get("final_decision", "SHORTLIST")
-        rule_trig = fit_data.get("decision_engine", {}).get("governing_rule_triggered", "Mandatory requirements match benchmark.")
-        alt_role = fit_data.get("decision_engine", {}).get("alternative_role_routing", "Associate Business Analyst")
-        comp_readiness = feedback.get("overall_readiness_score") or feedback.get("composite_readiness_score") or fit_data.get("placement_readiness_score", 70)
+        # No invented defaults: a missing decision or score is printed as missing.
+        decision = fit_data.get("decision_engine", {}).get("final_decision") or "NOT DECIDED"
+        rule_trig = fit_data.get("decision_engine", {}).get("governing_rule_triggered") or "No decision rule was evaluated in this session."
+        alt_role = fit_data.get("decision_engine", {}).get("alternative_role_routing") or "None suggested"
+        comp_readiness = feedback.get("overall_readiness_score") or feedback.get("composite_readiness_score") or fit_data.get("placement_readiness_score")
+        inputs = feedback.get("score_inputs") or {}
+        comp_caption = "45% Fit + 55% Test"
+        if inputs.get("fit_score_assumed") or inputs.get("test_score_assumed"):
+            comp_caption += " (some inputs assumed)"
+        elif inputs.get("fit_score_basis") == "offline_estimate" or fit_data.get("placement_readiness_basis") == "offline_estimate":
+            comp_caption += " (offline estimate)"
         test_pct = test_results.get("percentage", 0.0)
 
         metric_cards = [
@@ -259,7 +273,7 @@ class PDFDossierExporter:
                 Paragraph("<font size=7 color='#64748B'>STRICT TECHNICAL MATCH</font><br/><font size=14 color='#1E3A8A'><b>{:.1f}%</b></font><br/><font size=7 color='#475569'>Mandatory Skill Ratio</font>".format(float(tech_match)), body_style),
                 Paragraph("<font size=7 color='#64748B'>EXPERIENCE TIER</font><br/><font size=14 color='#1E3A8A'><b>{}/10 pts</b></font><br/><font size=7 color='#475569'>Institutional Rating</font>".format(exp_score), body_style),
                 Paragraph("<font size=7 color='#64748B'>ONLINE TEST (30 MCQs)</font><br/><font size=14 color='#1E3A8A'><b>{:.1f}%</b></font><br/><font size=7 color='#475569'>Empirical Accuracy</font>".format(float(test_pct)), body_style),
-                Paragraph("<font size=7 color='#64748B'>COMPOSITE READINESS</font><br/><font size=14 color='#1E3A8A'><b>{:.1f}%</b></font><br/><font size=7 color='#475569'>45% Fit + 55% Test</font>".format(float(comp_readiness)), body_style),
+                Paragraph(_pct_cell("COMPOSITE READINESS", comp_readiness, comp_caption), body_style),
             ]
         ]
         metric_table = Table(metric_cards, colWidths=[132, 133, 133, 132])
@@ -623,20 +637,22 @@ class PDFDossierExporter:
         exp_score = fit_data.get("experience_scoring", {}).get("awarded_points", 0)
         cult_score = fit_data.get("company_culture_fit", {}).get("cultural_fit_score")
         if cult_score is None:
-            cult_score = fit_data.get("cultural_fit_score", 75)
-        comp_readiness = fit_data.get("placement_readiness_score", 70)
+            cult_score = fit_data.get("cultural_fit_score")
+        comp_readiness = fit_data.get("placement_readiness_score")
+        readiness_caption = ("Offline estimate" if fit_data.get("placement_readiness_basis") == "offline_estimate"
+                             else "Placement Index")
 
         decision_eng = fit_data.get("decision_engine", {})
-        decision = decision_eng.get("final_decision", "SHORTLIST")
-        rule_trig = decision_eng.get("governing_rule_triggered", "Mandatory requirements match benchmark.")
-        alt_role = decision_eng.get("alternative_role_routing", "Associate Business Analyst")
+        decision = decision_eng.get("final_decision") or "NOT DECIDED"
+        rule_trig = decision_eng.get("governing_rule_triggered") or "No decision rule was evaluated in this session."
+        alt_role = decision_eng.get("alternative_role_routing") or "None suggested"
 
         metric_cards = [
             [
                 Paragraph("<font size=7 color='#64748B'>STRICT TECHNICAL MATCH</font><br/><font size=14 color='#1E3A8A'><b>{:.1f}%</b></font><br/><font size=7 color='#475569'>Mandatory Skill Ratio</font>".format(float(tech_match)), body_style),
                 Paragraph("<font size=7 color='#64748B'>EXPERIENCE TIER</font><br/><font size=14 color='#1E3A8A'><b>{}/10 pts</b></font><br/><font size=7 color='#475569'>Institutional Rating</font>".format(exp_score), body_style),
-                Paragraph("<font size=7 color='#64748B'>CULTURAL FIT SCORE</font><br/><font size=14 color='#1E3A8A'><b>{:.1f}%</b></font><br/><font size=7 color='#475569'>DNA Alignment</font>".format(float(cult_score)), body_style),
-                Paragraph("<font size=7 color='#64748B'>READINESS SCORE</font><br/><font size=14 color='#1E3A8A'><b>{:.1f}%</b></font><br/><font size=7 color='#475569'>Placement Index</font>".format(float(comp_readiness)), body_style),
+                Paragraph(_pct_cell("CULTURAL FIT SCORE", cult_score, "DNA Alignment"), body_style),
+                Paragraph(_pct_cell("READINESS SCORE", comp_readiness, readiness_caption), body_style),
             ]
         ]
         metric_table = Table(metric_cards, colWidths=[132, 133, 133, 132])

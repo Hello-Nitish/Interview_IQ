@@ -1358,6 +1358,11 @@
     <div class="space-y-3">
       <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider font-mono">Google Gemini API Key</label>
       <input type="password" id="modalApiKeyInput" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs font-mono text-slate-900 focus:outline-none focus:bg-white focus:border-blue-500" placeholder="AIzaSy..." />
+      <label class="flex items-start gap-2 text-[11px] text-slate-600 cursor-pointer">
+        <input type="checkbox" id="rememberKeyInput" class="mt-0.5 rounded border-slate-300" />
+        <span>Remember this key on this device. It is then stored unencrypted in this browser profile. Leave unticked to keep it in memory until you close the app.</span>
+      </label>
+      <button type="button" onclick="forgetApiKey()" id="forgetKeyBtn" class="hidden text-[11px] text-rose-700 hover:underline self-start">Forget the saved key</button>
       <div id="keyValidationResult" class="text-xs font-mono hidden"></div>
     </div>
 
@@ -1401,8 +1406,16 @@
       return fetch(url, { ...options, headers });
     };
 
+    // Parses a JSON response and throws the server's message on an HTTP error, so a failed step
+    // stops the pipeline with an error instead of continuing with undefined results.
+    const readJson = async (r) => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || data.message || `Request failed (HTTP ${r.status})`);
+      return data;
+    };
+
     const appState = {
-      apiKey: localStorage.getItem("interviewiq_api_key") || "",
+      apiKey: localStorage.getItem("interviewiq_api_key") || "",  // only present if the user chose "Remember"
       sessionId: `session_${Date.now()}`,
       currentStep: 1,
       profile: null,
@@ -1487,7 +1500,7 @@
 
     function checkHealth() {
       apiFetch(`${API_BASE}/health`)
-        .then(r => r.json())
+        .then(readJson)
         .then(data => {
           if (data.status === "ok") {
             const dml = data.directml;
@@ -1497,7 +1510,8 @@
             const el = document.getElementById("topBarDmlDevice");
             if (el) {
               el.textContent = devText;
-              el.title = `${devName} ${isAvail ? '(DirectML Active)' : '(DirectML Inactive)'}`;
+              const shortName = devName.length > 48 ? `${devName.slice(0, 45)}...` : devName;
+              el.title = `${shortName} ${isAvail ? '(DirectML active)' : '(DirectML inactive)'}`;
             }
             const dot = document.getElementById("topBarDmlDot");
             if (dot) {
@@ -1560,6 +1574,16 @@
         document.getElementById("jdWordCount").textContent = `${p.jd.trim().split(/\s+/).length} words`;
         populateBenchmarkPreview(presetKey);
         showToast(`Loaded benchmark preset: ${p.title}`, "info");
+      }
+    }
+
+    // The breadcrumb names the role that was analysed, not the preset that happens to be selected.
+    function syncRoleLabel() {
+      const role = appState.jdAnalysis && appState.jdAnalysis.role_title;
+      const el = document.getElementById("breadcrumbRole");
+      if (role && el) {
+        el.textContent = role;
+        el.title = role;
       }
     }
 
@@ -1916,10 +1940,11 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ resume_text: resume, jd_text: jd, api_key: appState.apiKey }),
-        }).then(r => r.json());
+        }).then(readJson);
 
         appState.profile = onboardRes.profile;
         appState.jdAnalysis = onboardRes.jd_analysis;
+        syncRoleLabel();
         appState.cultureFit = onboardRes.culture_fit;
         appState.sessionId = onboardRes.session_id || appState.sessionId;
 
@@ -1928,7 +1953,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ profile: appState.profile, jd_analysis: appState.jdAnalysis }),
-        }).then(r => r.json());
+        }).then(readJson);
         appState.fitReport = fitRes.fit_report;
 
         // Deterministic keyword coverage. Advisory: a failure here never blocks the analysis.
@@ -1937,7 +1962,7 @@
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ resume_text: resume, jd_text: jd }),
-          }).then(r => r.json());
+          }).then(readJson);
           appState.keywordCoverage = kwRes.success ? kwRes : null;
         } catch (_) {
           appState.keywordCoverage = null;
@@ -1948,7 +1973,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ jd_analysis: appState.jdAnalysis, profile: appState.profile, fit_report: appState.fitReport }),
-        }).then(r => r.json());
+        }).then(readJson);
         appState.questionBank = qbRes.question_bank;
 
         renderFitReport();
@@ -1984,7 +2009,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ question_bank: appState.questionBank, jd_analysis: appState.jdAnalysis }),
-        }).then(r => r.json());
+        }).then(readJson);
         // A new exam starts clean: answers and results from an earlier run must not carry over.
         appState.onlineTest = testRes.online_test;
         appState.userAnswers = {};
@@ -2452,7 +2477,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(buildScorePayload()),
-        }).then(r => r.json());
+        }).then(readJson);
         appState.testResults = scoreRes.test_results;
 
         showLoading("Calculating Composite Readiness...");
@@ -2464,7 +2489,7 @@
             test_results: appState.testResults,
             candidate_name: appState.profile?.candidate_name || "Candidate",
           }),
-        }).then(r => r.json());
+        }).then(readJson);
         appState.feedback = fbRes.feedback;
 
         showLoading("Generating Hyper-Personalized 7-Day Sprint...");
@@ -2475,7 +2500,7 @@
             feedback: appState.feedback,
             jd_analysis: appState.jdAnalysis,
           }),
-        }).then(r => r.json());
+        }).then(readJson);
         appState.curriculum = currRes.curriculum;
         appState.curriculumChecked = new Set();
 
@@ -2766,7 +2791,7 @@
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ audio_base64: base64Data }),
-          }).then(r => r.json());
+          }).then(readJson);
 
           hideLoading();
           document.getElementById("voiceMetrics").classList.remove("hidden");
@@ -2885,7 +2910,7 @@
             candidate_name: appState.profile?.candidate_name || "Candidate",
             role_title: appState.jdAnalysis?.role_title || "Target Role",
           }),
-        }).then(r => r.json());
+        }).then(readJson);
 
         downloadBase64PDF(res.pdf_base64, res.filename || "InterviewIQ_Fit_Report.pdf");
         hideLoading();
@@ -2903,7 +2928,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ type: "full_dossier" }),
-        }).then(r => r.json());
+        }).then(readJson);
 
         downloadBase64PDF(res.pdf_base64, res.filename || "InterviewIQ_Full_Dossier.pdf");
         hideLoading();
@@ -2944,7 +2969,7 @@
     // Past Sessions Listing
     async function loadPastSessionsList() {
       try {
-        const res = await apiFetch(`${API_BASE}/api/sessions`).then(r => r.json());
+        const res = await apiFetch(`${API_BASE}/api/sessions`).then(readJson);
         const cont = document.getElementById("pastSessionsContainer");
         if (res.sessions && res.sessions.length > 0) {
           cont.innerHTML = "";
@@ -2979,11 +3004,12 @@
     async function loadSessionData(sessionId) {
       showLoading(`Loading session ${sessionId}...`);
       try {
-        const res = await apiFetch(`${API_BASE}/api/sessions/${sessionId}`).then(r => r.json());
+        const res = await apiFetch(`${API_BASE}/api/sessions/${sessionId}`).then(readJson);
         if (res.state) {
           appState.sessionId = sessionId;
           appState.profile = res.state.profile;
           appState.jdAnalysis = res.state.jd_analysis;
+          syncRoleLabel();
           appState.fitReport = res.state.fit_report;
           appState.questionBank = res.state.question_bank;
           appState.onlineTest = res.state.online_test;
@@ -3084,12 +3110,24 @@
     // Settings Modal
     function openSettingsModal() {
       document.getElementById("modalApiKeyInput").value = appState.apiKey;
+      const stored = !!localStorage.getItem("interviewiq_api_key");
+      document.getElementById("rememberKeyInput").checked = stored;
+      document.getElementById("forgetKeyBtn").classList.toggle("hidden", !stored);
       const d = document.getElementById("settingsDialog");
       if (d.showModal) d.showModal(); else d.setAttribute("open", "");
     }
     function closeSettingsModal() {
       const d = document.getElementById("settingsDialog");
       if (d.close) d.close(); else d.removeAttribute("open");
+    }
+
+    function forgetApiKey() {
+      localStorage.removeItem("interviewiq_api_key");
+      appState.apiKey = "";
+      document.getElementById("modalApiKeyInput").value = "";
+      document.getElementById("rememberKeyInput").checked = false;
+      document.getElementById("forgetKeyBtn").classList.add("hidden");
+      showToast("Saved API key removed from this device", "info");
     }
 
     async function saveApiKey() {
@@ -3107,7 +3145,11 @@
 
         if (res.valid) {
           appState.apiKey = key;
-          localStorage.setItem("interviewiq_api_key", key);
+          if (document.getElementById("rememberKeyInput").checked) {
+            localStorage.setItem("interviewiq_api_key", key);
+          } else {
+            localStorage.removeItem("interviewiq_api_key");  // memory only for this session
+          }
           resEl.classList.add("text-emerald-600");
           resEl.textContent = "✔ Key validated successfully";
           if (res.active_model) {
