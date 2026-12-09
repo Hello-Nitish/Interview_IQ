@@ -369,7 +369,13 @@ class TestFunctionalMatrix(unittest.TestCase):
         self.assertTrue(raw_pdf.startswith(b"%PDF-"))
 
     def test_f11_export_pdf_full_dossier(self):
-        status, data = self._call("POST", "/api/export/pdf", {"type": "full_dossier"})
+        # Own state: the dossier export needs an analysis, and must not rely on earlier tests.
+        saved = server.GLOBAL_ORCHESTRATOR.state
+        server.GLOBAL_ORCHESTRATOR.state = {"candidate_name": "Priya", "jd_analysis": {"role_title": "Analyst"}}
+        try:
+            status, data = self._call("POST", "/api/export/pdf", {"type": "full_dossier"})
+        finally:
+            server.GLOBAL_ORCHESTRATOR.state = saved
         self.assertEqual(status, 200)
         self.assertEqual(data.get("status"), "success")
         pdf_b64 = data.get("pdf_base64", "")

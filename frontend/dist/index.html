@@ -1380,12 +1380,34 @@
     <div class="space-y-3">
       <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider font-mono">Google Gemini API Key</label>
       <input type="password" id="modalApiKeyInput" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs font-mono text-slate-900 focus:outline-none focus:bg-white focus:border-blue-500" placeholder="AIzaSy..." />
+      <div class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2.5 leading-relaxed" id="privacyNotice">
+        <strong class="text-slate-800">Privacy notice.</strong> With a Gemini key, the text of the resume and job description you analyse is sent to Google's Gemini API to produce the analysis; see Google's Gemini API terms for how Google handles it. Without a key, nothing leaves this computer. Saved sessions are stored unencrypted in this app's data folder on this computer. You can delete them below.
+      </div>
+      <label class="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer">
+        <input type="checkbox" id="consentInput" class="mt-0.5 rounded border-slate-300" />
+        <span>I understand that my resume and job description text will be sent to Google when a key is set.</span>
+      </label>
       <label class="flex items-start gap-2 text-[11px] text-slate-600 cursor-pointer">
         <input type="checkbox" id="rememberKeyInput" class="mt-0.5 rounded border-slate-300" />
         <span>Remember this key on this device. It is then stored unencrypted in this browser profile. Leave unticked to keep it in memory until you close the app.</span>
       </label>
       <button type="button" onclick="forgetApiKey()" id="forgetKeyBtn" class="hidden text-[11px] text-rose-700 hover:underline self-start">Forget the saved key</button>
       <div id="keyValidationResult" class="text-xs font-mono hidden"></div>
+
+      <div class="border-t border-slate-200 pt-3 space-y-2">
+        <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider font-mono">Saved data</label>
+        <div class="flex items-center gap-2 text-[11px] text-slate-600">
+          <span>Delete saved sessions after</span>
+          <input type="number" id="retentionDays" min="0" max="3650" class="w-20 border border-slate-200 rounded px-2 py-1 text-xs font-mono" />
+          <span>days (0 = keep until I delete them)</span>
+          <button type="button" onclick="saveRetention()" class="btn-action px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700">Save</button>
+        </div>
+        <div id="retentionStatus" class="text-[11px] text-slate-500"></div>
+        <div class="flex items-center gap-2">
+          <input type="text" id="deleteAllConfirm" placeholder='Type DELETE ALL' class="w-36 border border-slate-200 rounded px-2 py-1 text-xs font-mono" oninput="document.getElementById('deleteAllBtn').disabled = this.value !== 'DELETE ALL'" />
+          <button type="button" id="deleteAllBtn" onclick="deleteAllData()" disabled class="btn-action px-2.5 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-medium disabled:opacity-40">Delete all saved data</button>
+        </div>
+      </div>
     </div>
 
     <div class="flex justify-end gap-2.5 mt-6">
@@ -3118,6 +3140,14 @@
               </div>
               ${scoreHtml}
             `;
+            const del = document.createElement("span");
+            del.setAttribute("role", "button");
+            del.setAttribute("aria-label", "Delete session for " + rawName);
+            del.title = "Delete this saved session";
+            del.className = "shrink-0 ml-1 px-1.5 text-slate-300 hover:text-rose-600 cursor-pointer text-sm leading-none";
+            del.textContent = "\u00d7";
+            del.onclick = (ev) => { ev.stopPropagation(); deleteSession(s.session_id, rawName); };
+            btn.appendChild(del);
             cont.appendChild(btn);
           });
         } else {
@@ -3233,7 +3263,67 @@
     }
 
     // Settings Modal
+    async function loadRetentionStatus() {
+      const status = document.getElementById("retentionStatus");
+      try {
+        const r = await apiFetch(`${API_BASE}/api/settings/retention`).then(readJson);
+        document.getElementById("retentionDays").value = r.days;
+        status.textContent = r.configured
+          ? (r.days > 0 ? `Active. ${r.would_delete_now} of ${r.total_sessions} saved sessions are older than ${r.days} days and are removed when the app starts.` : "Sessions are kept until you delete them.")
+          : `Not set: nothing is deleted automatically. Suggested: 90 days (${r.would_delete_now} of ${r.total_sessions} saved sessions are older).`;
+      } catch (e) {
+        status.textContent = "Could not read the retention setting.";
+      }
+    }
+
+    async function saveRetention() {
+      const days = parseInt(document.getElementById("retentionDays").value, 10);
+      if (!(days >= 0)) { showToast("Enter a number of days (0 keeps data until you delete it)", "warning"); return; }
+      try {
+        const before = await apiFetch(`${API_BASE}/api/settings/retention`).then(readJson);
+        if (days > 0 && !window.confirm(`Sessions older than ${days} days will be deleted the next time the app starts (${before.total_sessions === null ? "" : "about "}${days === before.days ? before.would_delete_now : "some"} now). Continue?`)) return;
+        await apiFetch(`${API_BASE}/api/settings/retention`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ days }),
+        }).then(readJson);
+        showToast("Retention saved", "success");
+        loadRetentionStatus();
+      } catch (e) {
+        showToast(e.message, "danger");
+      }
+    }
+
+    async function deleteAllData() {
+      if (document.getElementById("deleteAllConfirm").value !== "DELETE ALL") return;
+      if (!window.confirm("This permanently deletes every saved session and cached AI response. It cannot be undone. Continue?")) return;
+      try {
+        const r = await apiFetch(`${API_BASE}/api/data/delete-all`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "DELETE ALL" }),
+        }).then(readJson);
+        document.getElementById("deleteAllConfirm").value = "";
+        document.getElementById("deleteAllBtn").disabled = true;
+        showToast(`Deleted ${r.sessions} sessions and ${r.cache_rows} cached responses`, "success");
+        loadPastSessionsList();
+        loadRetentionStatus();
+      } catch (e) {
+        showToast(e.message, "danger");
+      }
+    }
+
+    async function deleteSession(sessionId, label) {
+      if (!window.confirm(`Delete the saved session for ${label}? This cannot be undone.`)) return;
+      try {
+        await apiFetch(`${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }).then(readJson);
+        if (appState.sessionId === sessionId) { location.reload(); return; }
+        showToast("Session deleted", "success");
+        loadPastSessionsList();
+      } catch (e) {
+        showToast(e.message, "danger");
+      }
+    }
+
     function openSettingsModal() {
+      loadRetentionStatus();
+      document.getElementById("consentInput").checked = !!localStorage.getItem("interviewiq_gemini_consent");
       document.getElementById("modalApiKeyInput").value = appState.apiKey;
       const stored = !!localStorage.getItem("interviewiq_api_key");
       document.getElementById("rememberKeyInput").checked = stored;
@@ -3258,6 +3348,12 @@
     async function saveApiKey() {
       const key = document.getElementById("modalApiKeyInput").value.trim();
       const resEl = document.getElementById("keyValidationResult");
+      if (key && !document.getElementById("consentInput").checked) {
+        resEl.classList.remove("hidden", "text-emerald-600");
+        resEl.classList.add("text-rose-600");
+        resEl.textContent = "Tick the privacy consent to use a Gemini key.";
+        return;
+      }
       resEl.classList.remove("hidden", "text-emerald-600", "text-rose-600");
       resEl.textContent = "Validating key with Google Gemini API...";
 
@@ -3265,11 +3361,12 @@
         const res = await apiFetch(`${API_BASE}/api/auth/validate-key`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ api_key: key }),
+          body: JSON.stringify({ api_key: key, consent: document.getElementById("consentInput").checked }),
         }).then(r => r.json());
 
         if (res.valid) {
           appState.apiKey = key;
+          localStorage.setItem("interviewiq_gemini_consent", "1");  // a flag, not a secret
           if (document.getElementById("rememberKeyInput").checked) {
             localStorage.setItem("interviewiq_api_key", key);
           } else {
