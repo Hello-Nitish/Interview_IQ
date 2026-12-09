@@ -9,6 +9,7 @@
   <!-- Compiled Tailwind and bundled fonts: no CDN, works offline.
        Rebuild after changing classes: cd frontend/vanilla && npm run build -->
   <link rel="stylesheet" href="assets/app.css" />
+  <script src="assets/live-audio.js"></script>
 
   <style>
     :root {
@@ -1074,7 +1075,8 @@
 
           <!-- Waveform Console -->
           <div class="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 gap-4">
-            <canvas id="waveformCanvas" width="500" height="70" class="w-full max-w-lg h-16 rounded-lg bg-white border border-slate-200 shadow-inner"></canvas>
+            <canvas id="waveformCanvas" width="500" height="70" class="w-full max-w-lg h-16 rounded-lg bg-white border border-slate-200 shadow-inner" role="img" aria-label="Live microphone level"></canvas>
+            <div id="liveAudioReadout" class="text-[11px] font-mono text-slate-500" aria-live="off">Level, pitch and pauses appear here while you record. Nothing leaves this computer.</div>
             
             <div class="flex items-center gap-3">
               <button onclick="toggleRecording()" id="recordBtn" class="btn-action px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm flex items-center gap-2 transition">
@@ -1108,6 +1110,8 @@
               <div id="voiceDuration" class="text-[10px] text-slate-500 mt-0.5">-- duration</div>
             </div>
           </div>
+
+          <div id="deliverySummary" class="ent-inset p-4 bg-white hidden"></div>
 
           <div id="voiceTranscriptBox" class="ent-inset p-4 bg-white hidden">
             <div class="text-[10px] font-bold uppercase text-slate-400 font-mono mb-1">Transcribed Response</div>
@@ -2887,6 +2891,94 @@
     let recordingStartTime = 0;
     let recTimerInterval = null;
 
+    // ---- Live delivery meter (Phase 28). All analysis runs in this page; no audio is sent anywhere. ----
+    const live = { ctx: null, analyser: null, raf: 0, tracker: null, levels: [], buf: null };
+    const LEVEL_HISTORY = 250;
+
+    function startLiveMeter(stream) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx || !window.LiveAudio) return;  // the recording still works without the meter
+      live.ctx = new Ctx();
+      const source = live.ctx.createMediaStreamSource(stream);
+      live.analyser = live.ctx.createAnalyser();
+      live.analyser.fftSize = 2048;
+      source.connect(live.analyser);
+      live.buf = new Float32Array(live.analyser.fftSize);
+      live.tracker = new LiveAudio.DeliveryTracker(live.ctx.sampleRate);
+      live.levels = [];
+      document.getElementById("deliverySummary").classList.add("hidden");
+      let last = performance.now();
+      const tick = () => {
+        live.analyser.getFloatTimeDomainData(live.buf);
+        const now = performance.now();
+        // The analyser window (2048 samples) is longer than a frame interval: feed only the newest samples.
+        const fresh = Math.min(live.buf.length, Math.max(256, Math.round(((now - last) / 1000) * live.ctx.sampleRate)));
+        last = now;
+        const frame = live.buf.subarray(live.buf.length - fresh);
+        const m = live.tracker.push(frame);
+        live.levels.push(m.level);
+        if (live.levels.length > LEVEL_HISTORY) live.levels.shift();
+        drawLiveWaveform(m);
+        live.raf = requestAnimationFrame(tick);
+      };
+      live.raf = requestAnimationFrame(tick);
+    }
+
+    function drawLiveWaveform(m) {
+      const canvas = document.getElementById("waveformCanvas");
+      const g = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      g.clearRect(0, 0, w, h);
+      const toY = (db) => h - Math.max(0, Math.min(1, (db + 80) / 80)) * h;  // -80 dB .. 0 dB
+      g.strokeStyle = "#cbd5e1";
+      g.beginPath(); g.moveTo(0, toY(LiveAudio.SPEECH_DB)); g.lineTo(w, toY(LiveAudio.SPEECH_DB)); g.stroke();
+      g.strokeStyle = "#2563eb";
+      g.lineWidth = 2;
+      g.beginPath();
+      live.levels.forEach((db, i) => {
+        const x = (i / (LEVEL_HISTORY - 1)) * w;
+        if (i === 0) g.moveTo(x, toY(db)); else g.lineTo(x, toY(db));
+      });
+      g.stroke();
+      const s = live.tracker.summary();
+      document.getElementById("liveAudioReadout").textContent =
+        `Level ${Math.round(m.level)} dB | Pitch ${m.pitch ? Math.round(m.pitch) + " Hz" : "--"} | ` +
+        `Pauses ${s.pauseCount}${m.inPause ? " (pausing)" : ""}`;
+    }
+
+    function stopLiveMeter() {
+      if (!live.ctx) return;
+      cancelAnimationFrame(live.raf);
+      const summary = live.tracker ? live.tracker.summary() : null;
+      live.ctx.close().catch(() => {});
+      live.ctx = null;
+      document.getElementById("liveAudioReadout").textContent = "Recording stopped.";
+      if (summary) renderDeliverySummary(summary);
+    }
+
+    // Numbers only: this measures how the answer was delivered, not how the speaker felt.
+    function renderDeliverySummary(sum) {
+      const box = document.getElementById("deliverySummary");
+      box.replaceChildren();
+      const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; n.textContent = text; return n; };
+      box.appendChild(el("div", "text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono mb-2", "Delivery (measured on this device)"));
+      const grid = el("div", "grid grid-cols-2 lg:grid-cols-4 gap-3");
+      const cell = (label, value, note) => {
+        const c = el("div", "", "");
+        c.appendChild(el("div", "text-[10px] text-slate-400 font-mono uppercase", label));
+        c.appendChild(el("div", "text-lg font-bold text-slate-800 font-mono", value));
+        c.appendChild(el("div", "text-[10px] text-slate-500", note));
+        grid.appendChild(c);
+      };
+      cell("Speaking time", `${Math.round(sum.speakingRatio * 100)}%`, `${sum.speakingSeconds.toFixed(1)}s of ${sum.durationSeconds.toFixed(1)}s`);
+      cell("Pauses over 0.7s", String(sum.pauseCount), sum.pauseCount ? `longest ${sum.longestPauseSeconds.toFixed(1)}s, total ${sum.totalPauseSeconds.toFixed(1)}s` : "none");
+      cell("Pitch (median)", sum.pitchMedianHz ? `${Math.round(sum.pitchMedianHz)} Hz` : "--", sum.voicedFrames ? `${sum.voicedFrames} voiced frames` : "no voiced speech measured");
+      cell("Pitch range", sum.pitchRangeSemitones != null ? `${sum.pitchRangeSemitones.toFixed(1)} semitones` : "--", "10th to 90th percentile");
+      box.appendChild(grid);
+      box.appendChild(el("div", "text-[10px] text-slate-400 mt-2", "Pace in words per minute comes from the transcript below. These figures describe delivery; they are not a judgement of the answer."));
+      box.classList.remove("hidden");
+    }
+
     async function toggleRecording() {
       if (!appState.isRecording) {
         try {
@@ -2900,6 +2992,7 @@
           appState.mediaRecorder.start();
           appState.isRecording = true;
           recordingStartTime = Date.now();
+          startLiveMeter(stream);
 
           document.getElementById("recordBtnText").textContent = "Stop Recording & Transcribe";
           document.getElementById("recordBtn").classList.replace("bg-rose-600", "bg-amber-600");
@@ -2919,6 +3012,7 @@
         appState.mediaRecorder.stop();
         appState.isRecording = false;
         clearInterval(recTimerInterval);
+        stopLiveMeter();
         document.getElementById("recordBtnText").textContent = "Start Microphone Recording";
         document.getElementById("recordBtn").classList.replace("bg-amber-600", "bg-rose-600");
       }
