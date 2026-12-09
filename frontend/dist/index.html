@@ -810,6 +810,7 @@
 
         <!-- Keyword coverage: deterministic, explainable, not part of the fit score -->
         <div id="keywordCoveragePanel" class="ent-card p-4 hidden"></div>
+        <div id="bulletReviewPanel" class="ent-card p-4 hidden"></div>
 
         <!-- 4 Key Performance Indicator Decks -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
@@ -1899,6 +1900,7 @@
       appState.cultureFit = null;
       appState.fitReport = null;
       appState.keywordCoverage = null;
+      appState.bulletReview = null;
       appState.questionBank = null;
       appState.onlineTest = null;
       appState.userAnswers = {};
@@ -2002,6 +2004,18 @@
           appState.keywordCoverage = null;
         }
 
+        // Bullet review (Phase C). Advisory as well: a failure here never blocks the analysis.
+        try {
+          const brRes = await apiFetch(`${API_BASE}/api/analysis/bullet-review`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ resume_text: resume, jd_text: jd }),
+          }).then(readJson);
+          appState.bulletReview = brRes.success ? brRes : null;
+        } catch (_) {
+          appState.bulletReview = null;
+        }
+
         showLoading("Synthesizing 100% Checklist-Covered Question Bank...");
         const qbRes = await apiFetch(`${API_BASE}/api/pipeline/question-bank`, {
           method: "POST",
@@ -2079,6 +2093,69 @@
     }
 
     // Renders the keyword coverage report. Every value comes from the resume or JD, so it is escaped.
+    // Phase C panel. Built with textContent only: every value comes from the resume or the server.
+    function renderBulletReview() {
+      const panel = document.getElementById("bulletReviewPanel");
+      if (!panel) return;
+      const br = appState.bulletReview;
+      panel.replaceChildren();
+      if (!br || !Array.isArray(br.bullets) || br.bullets.length === 0) {
+        panel.classList.add("hidden");
+        return;
+      }
+      const el = (tag, cls, text) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined) n.textContent = text;
+        return n;
+      };
+      const head = el("div", "flex items-start justify-between gap-3 mb-3");
+      const titleBox = el("div", "min-w-0");
+      titleBox.appendChild(el("div", "text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono", "Bullet Review"));
+      titleBox.appendChild(el("div", "text-[11px] text-slate-500 mt-0.5", br.note || ""));
+      head.appendChild(titleBox);
+      const s = br.summary || {};
+      head.appendChild(el("div", "text-xs font-mono text-slate-700 shrink-0",
+        `${s.with_measurable_outcome ?? 0} / ${s.bullets ?? 0} with a result`));
+      panel.appendChild(head);
+
+      const list = el("ul", "flex flex-col");
+      br.bullets.forEach((b) => {
+        const li = el("li", "py-2 border-b border-slate-100 last:border-0");
+        li.appendChild(el("div", "text-xs text-slate-800", b.text));
+        if (b.findings && b.findings.length) {
+          const issues = el("ul", "mt-1 flex flex-col gap-0.5");
+          b.findings.forEach((f) => {
+            const row = el("li", "text-[11px]");
+            row.appendChild(el("span", "font-semibold text-amber-700", `${f.label}. `));
+            row.appendChild(el("span", "text-slate-500", f.suggestion));
+            issues.appendChild(row);
+          });
+          li.appendChild(issues);
+        } else {
+          li.appendChild(el("div", "text-[11px] text-emerald-700 mt-1", "No issues found."));
+        }
+        if (b.rewrite) {
+          const rw = el("div", "text-[11px] mt-1 p-2 rounded bg-blue-50 border border-blue-100 text-blue-900");
+          rw.appendChild(el("span", "font-semibold", "Suggested rewrite: "));
+          rw.appendChild(el("span", "", b.rewrite));
+          li.appendChild(rw);
+        } else if (b.rewrite_rejected) {
+          li.appendChild(el("div", "text-[11px] text-slate-400 mt-1", `AI rewrite withheld: ${b.rewrite_rejected}`));
+        }
+        list.appendChild(li);
+      });
+      panel.appendChild(list);
+
+      if (Array.isArray(br.probes) && br.probes.length) {
+        panel.appendChild(el("div", "text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono mt-4 mb-1", "Interview probes from the gaps"));
+        const probes = el("ul", "flex flex-col gap-1.5");
+        br.probes.forEach((p) => probes.appendChild(el("li", "text-xs text-slate-700", p.probe)));
+        panel.appendChild(probes);
+      }
+      panel.classList.remove("hidden");
+    }
+
     function renderKeywordCoverage() {
       const panel = document.getElementById("keywordCoveragePanel");
       if (!panel) return;
@@ -2142,6 +2219,7 @@
     function renderFitReport() {
       renderFitHeaderCards();
       renderKeywordCoverage();
+      renderBulletReview();
       const fit = appState.fitReport;
       if (!fit) return;
 

@@ -51,6 +51,7 @@ from utils.pdf_exporter import PDFDossierExporter
 from utils.document_parser import DocumentParser
 from utils.parse_readability import analyze_parse_readability
 from utils.audit_log import audit
+from utils.bullet_review import review_bullets
 from utils.keyword_coverage import analyze_keyword_coverage
 
 # Global token storage
@@ -587,6 +588,35 @@ async def keyword_coverage(request: Request) -> JSONResponse:
     return JSONResponse(analyze_keyword_coverage(resume_text, jd_text))
 
 
+async def bullet_review(request: Request) -> JSONResponse:
+    """
+    Phase C bullet review: deterministic checks on each experience bullet, interview probes from
+    the keyword gaps (when jd_text is given), and Gemini rewrites when a key is set. Rewrites that
+    add facts not in the bullet are rejected by the evidence guard.
+    """
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
+    resume_text = str(body.get("resume_text") or "")
+    jd_text = str(body.get("jd_text") or "")
+    if not resume_text.strip():
+        return JSONResponse({"error": "resume_text is required"}, status_code=400)
+    if len(resume_text) > MAX_COVERAGE_CHARS or len(jd_text) > MAX_COVERAGE_CHARS:
+        return JSONResponse({"error": "Text too long for the bullet review"}, status_code=413)
+
+    coverage = analyze_keyword_coverage(resume_text, jd_text) if jd_text.strip() else None
+    rewriter = None
+    if GLOBAL_ORCHESTRATOR.api_key and body.get("rewrite", True):
+        from agents.bullet_rewriter import BulletRewriterAgent
+        rewriter = BulletRewriterAgent(api_key=GLOBAL_ORCHESTRATOR.api_key)
+    return JSONResponse(review_bullets(resume_text, rewriter=rewriter, keyword_coverage=coverage))
+
+
 async def favicon(request: Request) -> Response:
     return Response(status_code=204)
 
@@ -613,6 +643,7 @@ routes = [
     Route("/api/export/pdf", export_pdf, methods=["POST"]),
     Route("/api/parse/document", parse_document, methods=["POST"]),
     Route("/api/analysis/keyword-coverage", keyword_coverage, methods=["POST"]),
+    Route("/api/analysis/bullet-review", bullet_review, methods=["POST"]),
     Route("/api/sessions", list_sessions, methods=["GET"]),
     Route("/api/sessions/{session_id}", load_session, methods=["GET"]),
 ]
