@@ -44,7 +44,7 @@ class DirectMLEmbeddings:
             return vec
 
         for i, word in enumerate(words):
-            h = int(hashlib.md5(word.encode("utf-8")).hexdigest()[:8], 16)
+            h = int(hashlib.md5(word.encode("utf-8"), usedforsecurity=False).hexdigest()[:8], 16)  # feature hashing, not security
             idx = h % dimensions
             sign = 1.0 if (h >> 16) % 2 == 0 else -1.0
             weight = 1.0 / math.log2(i + 3.0)  # Position-decay weighting
