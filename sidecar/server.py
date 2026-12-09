@@ -52,7 +52,7 @@ from utils.document_parser import DocumentParser
 from utils.parse_readability import analyze_parse_readability
 from utils.audit_log import audit
 from utils.bullet_review import review_bullets
-from utils import data_retention
+from utils import data_retention, export_bundle, rubric_packs, webhook
 from utils.keyword_coverage import analyze_keyword_coverage
 
 # Global token storage
@@ -676,6 +676,88 @@ async def retention_settings(request: Request) -> JSONResponse:
                          "total_sessions": preview["total_sessions"] if preview else None})
 
 
+async def export_bundle_route(request: Request) -> JSONResponse:
+    """Zip of per-session JSON and dossier PDF. Contact details and raw source text are left out by default."""
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
+    ids = body.get("session_ids")
+    if ids is None:
+        ids = [s["session_id"] for s in DatabaseManager.list_sessions(limit=export_bundle.MAX_SESSIONS)]
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+        return JSONResponse({"error": "session_ids must be a list of strings"}, status_code=400)
+    redact = body.get("redact_contact", True) is not False
+    include_source = body.get("include_source") is True
+    try:
+        zip_bytes, report = export_bundle.build_bundle(ids, redact_contact=redact, include_source=include_source,
+                                                       include_pdf=body.get("include_pdf", True) is not False)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    audit("bundle_exported", sessions=report["count"], contact_removed=redact, source_included=include_source)
+    return JSONResponse({"status": "success", "filename": "InterviewIQ_export.zip",
+                         "zip_base64": base64.b64encode(zip_bytes).decode("ascii"), **report})
+
+
+async def webhook_settings(request: Request) -> JSONResponse:
+    """GET shows whether a webhook is set (host only). POST {url, secret} saves it; empty url clears it."""
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+    if request.method == "POST":
+        try:
+            body = await read_json_body(request)
+        except RequestBodyError as e:
+            return e.response
+        try:
+            return JSONResponse(webhook.save_settings(str(body.get("url") or "").strip(),
+                                                      body.get("secret") if "secret" in body else None))
+        except webhook.WebhookError as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+    return JSONResponse(webhook.get_settings())
+
+
+async def webhook_send(request: Request) -> JSONResponse:
+    """Sends one session's export JSON to the configured webhook. Only ever runs on an explicit request."""
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
+    sess_id = str(body.get("session_id") or "")
+    state = DatabaseManager.load_session_state(sess_id) if sess_id else None
+    if not state:
+        return JSONResponse({"error": "Session not found"}, status_code=404)
+    doc = export_bundle.build_session_document(sess_id, state, redact_contact=body.get("redact_contact", True) is not False,
+                                               include_source=body.get("include_source") is True)
+    try:
+        return JSONResponse({"status": "success", **webhook.send(doc, session_id=sess_id)})
+    except webhook.WebhookError as e:
+        return JSONResponse({"error": str(e)}, status_code=502)
+
+
+async def rubric_pack(request: Request) -> JSONResponse:
+    """Domain rubric pack suggested by the job description (finance, clinical research, corporate law)."""
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
+    jd_text = str(body.get("jd_text") or "")
+    if not jd_text.strip():
+        return JSONResponse({"error": "jd_text is required"}, status_code=400)
+    if len(jd_text) > MAX_COVERAGE_CHARS:
+        return JSONResponse({"error": "Text too long"}, status_code=413)
+    return JSONResponse({"success": True, "pack": rubric_packs.detect_pack(jd_text)})
+
+
 async def favicon(request: Request) -> Response:
     return Response(status_code=204)
 
@@ -707,6 +789,10 @@ routes = [
     Route("/api/sessions/{session_id}", load_session, methods=["GET"]),
     Route("/api/sessions/{session_id}", delete_session_route, methods=["DELETE"]),
     Route("/api/data/delete-all", delete_all_data, methods=["POST"]),
+    Route("/api/export/bundle", export_bundle_route, methods=["POST"]),
+    Route("/api/settings/webhook", webhook_settings, methods=["GET", "POST"]),
+    Route("/api/webhook/send", webhook_send, methods=["POST"]),
+    Route("/api/analysis/rubric-pack", rubric_pack, methods=["POST"]),
     Route("/api/settings/retention", retention_settings, methods=["GET", "POST"]),
 ]
 

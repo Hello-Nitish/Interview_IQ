@@ -626,6 +626,10 @@
               <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
               <span>Raw JSON Telemetry</span>
             </button>
+            <button onclick="exportAllSessions(); closeExportMenu();" class="w-full text-left px-4 py-2 hover:bg-slate-50 text-slate-700 flex items-center gap-2">
+              <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              <span>All sessions (zip, no contact details)</span>
+            </button>
           </div>
         </div>
 
@@ -812,6 +816,7 @@
         <!-- Keyword coverage: deterministic, explainable, not part of the fit score -->
         <div id="keywordCoveragePanel" class="ent-card p-4 hidden"></div>
         <div id="bulletReviewPanel" class="ent-card p-4 hidden"></div>
+        <div id="rubricPanel" class="ent-card p-4 hidden"></div>
 
         <!-- 4 Key Performance Indicator Decks -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
@@ -1399,6 +1404,18 @@
       <div id="keyValidationResult" class="text-xs font-mono hidden"></div>
 
       <div class="border-t border-slate-200 pt-3 space-y-2">
+        <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider font-mono">Webhook (optional)</label>
+        <p class="text-[11px] text-slate-500 leading-relaxed">Send one session's export (contact details removed) to a URL you control, for example your HR system. It only sends when you press the button, and never in the background.</p>
+        <input type="url" id="webhookUrl" placeholder="https://your-system.example/hook" class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono" autocomplete="off" />
+        <input type="password" id="webhookSecret" placeholder="Signing secret (optional, never shown again)" class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono" autocomplete="off" />
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="saveWebhook()" class="btn-action px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700">Save webhook</button>
+          <button type="button" onclick="sendWebhook()" class="btn-action px-2.5 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-medium">Send current session</button>
+        </div>
+        <div id="webhookStatus" class="text-[11px] text-slate-500"></div>
+      </div>
+
+      <div class="border-t border-slate-200 pt-3 space-y-2">
         <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider font-mono">Saved data</label>
         <div class="flex items-center gap-2 text-[11px] text-slate-600">
           <span>Delete saved sessions after</span>
@@ -1927,6 +1944,7 @@
       appState.fitReport = null;
       appState.keywordCoverage = null;
       appState.bulletReview = null;
+      appState.rubricPack = null;
       appState.questionBank = null;
       appState.onlineTest = null;
       appState.userAnswers = {};
@@ -2040,6 +2058,18 @@
           appState.bulletReview = brRes.success ? brRes : null;
         } catch (_) {
           appState.bulletReview = null;
+        }
+
+        // Domain rubric pack, when the job description clearly belongs to one. Advisory as well.
+        try {
+          const rpRes = await apiFetch(`${API_BASE}/api/analysis/rubric-pack`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jd_text: jd }),
+          }).then(readJson);
+          appState.rubricPack = rpRes.pack || null;
+        } catch (_) {
+          appState.rubricPack = null;
         }
 
         showLoading("Synthesizing 100% Checklist-Covered Question Bank...");
@@ -2246,6 +2276,7 @@
       renderFitHeaderCards();
       renderKeywordCoverage();
       renderBulletReview();
+      renderRubricPanel();
       const fit = appState.fitReport;
       if (!fit) return;
 
@@ -3357,6 +3388,95 @@
     }
 
     // Settings Modal
+    function downloadBase64(base64, filename, mime) {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function exportAllSessions() {
+      try {
+        const r = await apiFetch(`${API_BASE}/api/export/bundle`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}),
+        }).then(readJson);
+        downloadBase64(r.zip_base64, r.filename, "application/zip");
+        showToast(`Exported ${r.count} sessions (contact details removed)`, "success");
+      } catch (e) {
+        showToast(e.message, "danger");
+      }
+    }
+
+    async function loadWebhookStatus() {
+      const el = document.getElementById("webhookStatus");
+      try {
+        const w = await apiFetch(`${API_BASE}/api/settings/webhook`).then(readJson);
+        el.textContent = w.configured ? `Webhook set for ${w.host}${w.has_secret ? " (signed)" : " (unsigned)"}.` : "No webhook set.";
+      } catch (e) {
+        el.textContent = "Could not read the webhook setting.";
+      }
+    }
+
+    async function saveWebhook() {
+      const url = document.getElementById("webhookUrl").value.trim();
+      const secret = document.getElementById("webhookSecret").value;
+      try {
+        const body = secret ? { url, secret } : { url };
+        await apiFetch(`${API_BASE}/api/settings/webhook`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        }).then(readJson);
+        document.getElementById("webhookSecret").value = "";
+        showToast(url ? "Webhook saved" : "Webhook removed", "success");
+        loadWebhookStatus();
+      } catch (e) {
+        showToast(e.message, "danger");
+      }
+    }
+
+    async function sendWebhook() {
+      const w = await apiFetch(`${API_BASE}/api/settings/webhook`).then(readJson).catch(() => null);
+      if (!w || !w.configured) { showToast("Save a webhook URL first", "warning"); return; }
+      if (!window.confirm(`Send this session's export to ${w.host}? Contact details are removed. The data leaves this computer.`)) return;
+      try {
+        const r = await apiFetch(`${API_BASE}/api/webhook/send`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session_id: appState.sessionId }),
+        }).then(readJson);
+        showToast(r.ok ? `Sent to ${r.host} (HTTP ${r.status})` : `${r.host} answered HTTP ${r.status}`, r.ok ? "success" : "warning");
+      } catch (e) {
+        showToast(e.message, "danger");
+      }
+    }
+
+    // Domain rubric pack (finance, clinical research, corporate law): a checklist, never a score.
+    function renderRubricPanel() {
+      const panel = document.getElementById("rubricPanel");
+      if (!panel) return;
+      panel.replaceChildren();
+      const pack = appState.rubricPack;
+      if (!pack) { panel.classList.add("hidden"); return; }
+      const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; n.textContent = text; return n; };
+      panel.appendChild(el("div", "text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono", `Domain rubric: ${pack.title}`));
+      panel.appendChild(el("div", "text-[11px] text-amber-700 mt-0.5", `Status: ${pack.status}`));
+      panel.appendChild(el("div", "text-[11px] text-slate-500 mt-0.5", `${pack.note} Matched on: ${pack.matched_keywords.join(", ")}.`));
+      const list = el("ul", "mt-3 flex flex-col gap-3");
+      pack.dimensions.forEach((d) => {
+        const li = el("li", "");
+        li.appendChild(el("div", "text-xs font-semibold text-slate-800", d.name));
+        li.appendChild(el("div", "text-[11px] text-slate-500", d.what_good_looks_like));
+        const probes = el("ul", "mt-1 list-disc pl-4");
+        d.probes.forEach((p) => probes.appendChild(el("li", "text-[11px] text-slate-700", p)));
+        li.appendChild(probes);
+        list.appendChild(li);
+      });
+      panel.appendChild(list);
+      panel.classList.remove("hidden");
+    }
+
     async function loadRetentionStatus() {
       const status = document.getElementById("retentionStatus");
       try {
@@ -3417,6 +3537,7 @@
 
     function openSettingsModal() {
       loadRetentionStatus();
+      loadWebhookStatus();
       document.getElementById("consentInput").checked = !!localStorage.getItem("interviewiq_gemini_consent");
       document.getElementById("modalApiKeyInput").value = appState.apiKey;
       const stored = !!localStorage.getItem("interviewiq_api_key");
