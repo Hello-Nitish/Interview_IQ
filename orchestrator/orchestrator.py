@@ -32,8 +32,8 @@ class Orchestrator:
             self.session_id = session_id
             self.state = SessionManager.load_session(session_id)
         else:
-            self.session_id = SessionManager.create_session()
-            self.state = SessionManager.load_session(self.session_id)
+            # In memory until the first real save: an empty session must not be written at launch.
+            self.session_id, self.state = SessionManager.new_session()
 
     def set_api_key(self, api_key: Optional[str]):
         self.api_key = api_key

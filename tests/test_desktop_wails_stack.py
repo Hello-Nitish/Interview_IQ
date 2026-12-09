@@ -24,8 +24,30 @@ class TestDesktopWailsStack(unittest.TestCase):
 
         self.assertEqual(config.get("name"), "InterviewIQ")
         self.assertIn("frontend:build", config)
-        self.assertEqual(config["frontend:build"], "npm run build")
+        # The shipped UI is the vanilla page in frontend/dist. The build step must build ITS stylesheet
+        # (frontend/vanilla), never the React scaffold, which would not produce the shipped UI.
+        self.assertIn("vanilla", config["frontend:build"])
+        self.assertIn("vanilla", config.get("frontend:install", ""))
         self.assertEqual(config.get("outputfilename"), "InterviewIQ")
+
+    def test_window_is_served_through_the_sidecar_proxy(self):
+        """Regression (Stage 8): inside the Wails window the page origin is http://wails.localhost, so
+        the UI could not reach the sidecar (random port, random token). The window now goes through
+        sidecar.Manager.Handler, a reverse proxy, with the embedded files only as the fallback."""
+        with open(os.path.join(project_root, "main.go"), encoding="utf-8") as f:
+            main_code = f.read()
+        self.assertIn("app.sidecarManager.Handler(", main_code)
+        self.assertNotIn("Assets: assets", main_code)
+        self.assertTrue(os.path.exists(os.path.join(project_root, "internal", "sidecar", "proxy.go")))
+
+    def test_packaging_script_bundles_what_the_sidecar_reads(self):
+        with open(os.path.join(project_root, "scripts", "build_sidecar.py"), encoding="utf-8") as f:
+            script = f.read()
+        for resource in ("frontend", "keyword_synonyms.json", "rubrics"):
+            self.assertIn(resource, script)
+        self.assertTrue(os.path.exists(os.path.join(project_root, "scripts", "sidecar_entry.py")))
+        from sidecar import server
+        self.assertTrue(callable(server.main))
 
     def test_go_source_files_exist_and_valid(self):
         """Verify main.go, app.go, and go.mod are present with required symbols."""

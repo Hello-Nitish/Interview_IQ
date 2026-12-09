@@ -24,8 +24,10 @@ var healthClient = &http.Client{Timeout: 2 * time.Second}
 // Manager handles the lifecycle of the Python DirectML sidecar subprocess.
 type Manager struct {
 	pythonPath string
+	exeDir     string // folder of the running executable; a bundled sidecar lives beside it
 	port       int
 	token      string
+	baseURL    string
 	cmd        *exec.Cmd
 	client     *Client
 	mu         sync.Mutex
@@ -48,10 +50,75 @@ func NewManager(pythonPath string, port int) *Manager {
 		}
 	}
 
+	exeDir := ""
+	if exe, err := os.Executable(); err == nil {
+		exeDir = filepath.Dir(exe)
+	}
+
 	return &Manager{
 		pythonPath: pythonPath,
+		exeDir:     exeDir,
 		port:       port,
 	}
+}
+
+// bundledSidecar returns the PyInstaller sidecar shipped beside the app, if there is one.
+func bundledSidecar(exeDir string) string {
+	if exeDir == "" {
+		return ""
+	}
+	path := filepath.Join(exeDir, "sidecar", "sidecar.exe")
+	if _, err := os.Stat(path); err == nil {
+		return path
+	}
+	return ""
+}
+
+// userDataDir is where a packaged app keeps the database, saved sessions and audit log. Running
+// from source keeps using the project's own data folder, so existing data is not moved.
+func userDataDir() string {
+	if base := os.Getenv("LOCALAPPDATA"); base != "" {
+		return filepath.Join(base, "InterviewIQ")
+	}
+	if base, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(base, "InterviewIQ")
+	}
+	return ""
+}
+
+// launchSpec describes how to start the sidecar.
+type launchSpec struct {
+	path    string
+	args    []string
+	env     []string
+	bundled bool
+}
+
+// resolveLaunch picks the bundled sidecar when present, else the Python interpreter.
+func resolveLaunch(exeDir, pythonPath string, port int, token, dataDir string) launchSpec {
+	common := []string{"--host", "127.0.0.1", "--port", fmt.Sprintf("%d", port)}
+	// The token travels in the environment, not argv, so other local processes cannot read it
+	// from the process command line.
+	env := append(os.Environ(), "INTERVIEWIQ_TOKEN="+token)
+	if bundled := bundledSidecar(exeDir); bundled != "" {
+		if dataDir != "" {
+			env = append(env,
+				"INTERVIEWIQ_DB_PATH="+filepath.Join(dataDir, "interviewiq.db"),
+				"INTERVIEWIQ_SESSIONS_DIR="+filepath.Join(dataDir, "sessions"))
+		}
+		return launchSpec{path: bundled, args: common, env: env, bundled: true}
+	}
+	return launchSpec{path: pythonPath, args: append([]string{"-m", "sidecar.server"}, common...), env: env}
+}
+
+// BaseURL returns the sidecar's address once it has been started ("" before that).
+func (m *Manager) BaseURL() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.isRunning {
+		return ""
+	}
+	return m.baseURL
 }
 
 // generateSecureToken creates a 32-byte cryptographically secure hex string.
@@ -125,15 +192,20 @@ func (m *Manager) Start() error {
 	m.token = token
 	baseURL := fmt.Sprintf("http://127.0.0.1:%d", m.port)
 
-	log.Printf("[SidecarManager] Spawning Python DirectML Sidecar on %s with Python: %s", baseURL, m.pythonPath)
-
-	cmd := exec.Command(m.pythonPath, "-m", "sidecar.server",
-		"--host", "127.0.0.1",
-		"--port", fmt.Sprintf("%d", m.port),
-	)
-	// The token travels in the environment, not argv, so other local processes cannot read it
-	// from the process command line.
-	cmd.Env = append(os.Environ(), "INTERVIEWIQ_TOKEN="+m.token)
+	dataDir := userDataDir()
+	spec := resolveLaunch(m.exeDir, m.pythonPath, m.port, m.token, dataDir)
+	if spec.bundled && dataDir != "" {
+		if err := os.MkdirAll(filepath.Join(dataDir, "sessions"), 0o700); err != nil {
+			return fmt.Errorf("cannot create data folder %s: %w", dataDir, err)
+		}
+	}
+	kind := "Python"
+	if spec.bundled {
+		kind = "bundled sidecar"
+	}
+	log.Printf("[SidecarManager] Starting the analysis engine on %s (%s: %s)", baseURL, kind, spec.path)
+	cmd := exec.Command(spec.path, spec.args...)
+	cmd.Env = spec.env
 
 	// Pipe output for logging
 	cmd.Stdout = os.Stdout
@@ -147,6 +219,7 @@ func (m *Manager) Start() error {
 
 	m.cmd = cmd
 	m.isRunning = true
+	m.baseURL = baseURL
 	m.client = NewClient(baseURL, m.token)
 
 	if err := waitForHealth(baseURL+"/health", startupTimeout); err != nil {

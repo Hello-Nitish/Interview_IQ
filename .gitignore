@@ -70,3 +70,9 @@ reference/
 frontend/vanilla/node_modules/
 frontend/node_modules/
 frontend/build-react/
+
+# Desktop build outputs (Wails scaffolding in build/appicon.png and build/windows stays tracked)
+build/bin/
+build/pyinstaller/
+frontend/wailsjs/
+frontend/package.json.md5

@@ -867,13 +867,18 @@ def run_server(host: str = "127.0.0.1", port: int = 8000, token: Optional[str] =
     uvicorn.run(app, host=host, port=port, log_level="info")
 
 
-if __name__ == "__main__":
+def main(argv=None) -> None:
+    """Command-line entry point (python -m sidecar.server, and the packaged sidecar.exe)."""
     parser = argparse.ArgumentParser(description="InterviewIQ DirectML Sidecar")
     parser.add_argument("--host", default="127.0.0.1", help="Host interface")
     parser.add_argument("--port", type=int, default=8000, help="Port to listen on")
     parser.add_argument("--token", default=None,
                         help="Bearer token. Prefer the INTERVIEWIQ_TOKEN environment variable: argv is visible to other processes.")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     token = args.token or os.environ.get("INTERVIEWIQ_TOKEN") or None
     run_server(host=args.host, port=args.port, token=token)
+
+
+if __name__ == "__main__":
+    main()

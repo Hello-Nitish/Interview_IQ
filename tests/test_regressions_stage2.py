@@ -292,5 +292,26 @@ class P1P2PropertyFindingTests(unittest.TestCase):
         self.assertEqual(clean_lines(text), ["#1 ranked analyst", "#A", "Real Heading", "Sub"])
 
 
+class S8EmptySessionTests(unittest.TestCase):
+    def test_creating_an_orchestrator_writes_no_session(self):
+        """Every app launch used to write an empty 'Candidate' session (file and database row)."""
+        import tempfile
+        from orchestrator.orchestrator import Orchestrator
+        from utils.session_manager import SessionManager
+        original_dir = SessionManager.SESSIONS_DIR
+        with tempfile.TemporaryDirectory() as tmp:
+            SessionManager.SESSIONS_DIR = tmp
+            try:
+                before = DatabaseManager.list_sessions(limit=200)
+                orch = Orchestrator()
+                self.assertTrue(orch.session_id.startswith("session_"))
+                self.assertEqual(os.listdir(tmp), [])
+                self.assertEqual(len(DatabaseManager.list_sessions(limit=200)), len(before))
+                SessionManager.save_session(orch.session_id, orch.state)  # the first real save writes it
+                self.assertEqual(len(os.listdir(tmp)), 1)
+            finally:
+                SessionManager.SESSIONS_DIR = original_dir
+
+
 if __name__ == "__main__":
     unittest.main()
