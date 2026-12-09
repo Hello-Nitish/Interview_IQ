@@ -127,10 +127,14 @@ def guard_rewrite(source: str, rewrite: str) -> Optional[str]:
     if added_numbers:
         return "Adds figures not in the original: " + ", ".join(sorted(added_numbers))
 
-    source_words = {w.lower() for w in re.findall(r"[A-Za-z0-9.+#-]+", source)}
     sentence_starts = {m.group(1) for m in re.finditer(r"(?:^|[.!?]\s+)([A-Z][a-zA-Z]*)", rewrite)}
-    added_names = sorted({n for n in NAME.findall(rewrite)
-                          if n.lower() not in source_words and n not in sentence_starts})
+
+    def in_source(name: str) -> bool:
+        """The name appears in the source as a whole word (case-insensitive), whatever surrounds it."""
+        return re.search(r"(?<![A-Za-z0-9])" + re.escape(name) + r"(?![A-Za-z0-9])", source, re.IGNORECASE) is not None
+
+    added_names = sorted({n.strip(".-") for n in NAME.findall(rewrite)
+                          if n not in sentence_starts and not in_source(n.strip(".-"))})
     if added_names:
         return "Adds names not in the original: " + ", ".join(added_names)
 

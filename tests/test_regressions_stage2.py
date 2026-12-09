@@ -21,6 +21,9 @@ Regression tests for the Stage 2 defect fixes (2026-12-08).
   O8  The telemetry tooltip carried the full device driver string.
   S2  The Gemini key was always saved to localStorage; now only on 'Remember this key'.
   F1  Pipeline calls ignored HTTP errors and continued with undefined results.
+  P1  Found by property tests: the rewrite guard rejected a faithful rewrite when the source word
+      carried punctuation ('Python.' vs 'Python').
+  P2  Found by property tests: '#1 ranked' and '#A' lost their '#' (read as markdown headings).
   K1  The keyword report matched whole JD sentences as one phrase, so 'Hands-on proficiency with
       Docker, Kubernetes ...' style requirements were nearly always 'Missing' (0% next to a 60% fit).
 """
@@ -274,6 +277,19 @@ class K1SentenceRequirementTests(unittest.TestCase):
         row = next(iter(rows.values()))
         self.assertEqual(row["status"], "not_scored")
         self.assertIn("Review this requirement by hand", row["note"])
+
+
+class P1P2PropertyFindingTests(unittest.TestCase):
+    def test_guard_ignores_punctuation_around_source_words(self):
+        from utils.bullet_review import guard_rewrite
+        self.assertIsNone(guard_rewrite("Built the billing service in Python.", "Rebuilt the billing service in Python"))
+        self.assertIsNone(guard_rewrite("Used +A0 tooling", "Used +A0 tooling"))
+        self.assertIsNotNone(guard_rewrite("Built it in Python.", "Built it in Python at Stripe"))
+
+    def test_hash_without_a_space_is_not_a_markdown_heading(self):
+        from utils.heuristic_extractors import clean_lines
+        text = "\n".join(["#1 ranked analyst", "#A", "# Real Heading", "## Sub"])
+        self.assertEqual(clean_lines(text), ["#1 ranked analyst", "#A", "Real Heading", "Sub"])
 
 
 if __name__ == "__main__":

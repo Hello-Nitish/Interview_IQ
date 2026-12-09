@@ -12,7 +12,8 @@ import re
 from typing import Dict, List, Optional, Tuple
 
 BULLET_PREFIX = re.compile(r"^\s*(?:[-*•·>]+|\d+[.)])\s*")
-MARKDOWN_HEADING = re.compile(r"^\s*#{1,6}\s*")
+# A markdown heading needs a space after the hashes; "#1 ranked" and "#A" are plain text.
+MARKDOWN_HEADING = re.compile(r"^\s*#{1,6}\s+")
 SECTION_HEADINGS = {
     "summary": ("summary", "profile", "objective", "about me", "professional summary",
                 "career summary", "executive summary", "career objective"),
