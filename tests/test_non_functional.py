@@ -206,7 +206,7 @@ class TestNonFunctionalMatrix(unittest.TestCase):
         self.assertNotIn("AIzaSy", raw_text)
         self.assertNotIn("api_key", data)
 
-        status, data = self._call("POST", "/api/auth/validate-key", {"api_key": "AIzaSyFakeKeyForTest12345"})
+        status, data = self._call("POST", "/api/auth/validate-key", {"api_key": "AIzaSyFakeKeyForTest12345", "consent": True})
         raw_text = json.dumps(data)
         self.assertNotIn("AIzaSyFakeKeyForTest12345", raw_text)
 

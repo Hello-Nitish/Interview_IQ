@@ -55,7 +55,7 @@ class AuditLogTests(unittest.TestCase):
 
     def test_key_validation_records_the_result_not_the_key(self):
         with mock.patch.object(server.APIQuotaManager, "validate_api_key", return_value=(False, "bad key")):
-            _asgi("POST", "/api/auth/validate-key", body={"api_key": "AIzaSyTESTKEY000"})
+            _asgi("POST", "/api/auth/validate-key", body={"api_key": "AIzaSyTESTKEY000", "consent": True})
         events = [r for r in _records() if r["event"] == "api_key_validated"]
         self.assertEqual(events[-1]["valid"], False)
         self.assertNotIn("AIzaSyTESTKEY000", _raw())

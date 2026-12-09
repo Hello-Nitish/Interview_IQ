@@ -52,6 +52,7 @@ from utils.document_parser import DocumentParser
 from utils.parse_readability import analyze_parse_readability
 from utils.audit_log import audit
 from utils.bullet_review import review_bullets
+from utils import data_retention
 from utils.keyword_coverage import analyze_keyword_coverage
 
 # Global token storage
@@ -139,6 +140,11 @@ async def validate_api_key(request: Request) -> JSONResponse:
     key = str(body.get("api_key", "")).strip()
     if not key:
         return JSONResponse({"valid": False, "message": "API key cannot be empty"}, status_code=400)
+    if body.get("consent") is not True:
+        return JSONResponse({"valid": False, "message": (
+            "Consent required: using a Gemini key sends resume and job description text to Google. "
+            "Confirm the privacy notice first.")}, status_code=400)
+    audit("gemini_consent_given")
 
     is_valid, msg = APIQuotaManager.validate_api_key(key)
     audit("api_key_validated", valid=bool(is_valid))  # never the key itself
@@ -617,6 +623,59 @@ async def bullet_review(request: Request) -> JSONResponse:
     return JSONResponse(review_bullets(resume_text, rewriter=rewriter, keyword_coverage=coverage))
 
 
+async def delete_session_route(request: Request) -> JSONResponse:
+    """Deletes one saved session: database rows, the session file, and nothing else."""
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+    sess_id = request.path_params.get("session_id", "")
+    try:
+        result = data_retention.delete_session(sess_id)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    if not result["deleted"]:
+        return JSONResponse({"error": "Session not found"}, status_code=404)
+    if GLOBAL_ORCHESTRATOR.session_id == sess_id:
+        GLOBAL_ORCHESTRATOR.state = {}
+    return JSONResponse({"status": "success", **result})
+
+
+async def delete_all_data(request: Request) -> JSONResponse:
+    """Deletes every saved session, session file and cached AI response. Needs a typed confirmation."""
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
+    if body.get("confirm") != "DELETE ALL":
+        return JSONResponse({"error": 'Send {"confirm": "DELETE ALL"} to delete all saved data.'}, status_code=400)
+    result = data_retention.delete_all()
+    GLOBAL_ORCHESTRATOR.state = {}
+    return JSONResponse({"status": "success", **result})
+
+
+async def retention_settings(request: Request) -> JSONResponse:
+    """GET returns the retention period and what it would delete now. POST {days} saves it."""
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+    if request.method == "POST":
+        try:
+            body = await read_json_body(request)
+        except RequestBodyError as e:
+            return e.response
+        try:
+            data_retention.set_retention_days(body.get("days"))
+        except (TypeError, ValueError) as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+    setting = data_retention.get_retention()
+    preview = data_retention.preview_purge(setting["days"]) if setting["days"] > 0 else None
+    return JSONResponse({**setting, "would_delete_now": preview["older_than_cutoff"] if preview else 0,
+                         "total_sessions": preview["total_sessions"] if preview else None})
+
+
 async def favicon(request: Request) -> Response:
     return Response(status_code=204)
 
@@ -646,6 +705,9 @@ routes = [
     Route("/api/analysis/bullet-review", bullet_review, methods=["POST"]),
     Route("/api/sessions", list_sessions, methods=["GET"]),
     Route("/api/sessions/{session_id}", load_session, methods=["GET"]),
+    Route("/api/sessions/{session_id}", delete_session_route, methods=["DELETE"]),
+    Route("/api/data/delete-all", delete_all_data, methods=["POST"]),
+    Route("/api/settings/retention", retention_settings, methods=["GET", "POST"]),
 ]
 
 dist_path = os.path.join(project_root, "frontend", "dist")
@@ -711,6 +773,9 @@ def run_server(host: str = "127.0.0.1", port: int = 8000, token: Optional[str] =
     global EXPECTED_BEARER_TOKEN
     EXPECTED_BEARER_TOKEN = token
     logger.info("Starting InterviewIQ Sidecar on %s:%d (Token Auth: %s)", host, port, bool(token))
+    outcome = data_retention.run_startup_retention()
+    if outcome.get("purged"):
+        logger.info("Retention: removed %s saved session(s) older than %s days", outcome["purged"], outcome["days"])
 
     import uvicorn
     uvicorn.run(app, host=host, port=port, log_level="info")
