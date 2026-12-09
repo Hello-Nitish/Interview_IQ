@@ -19,10 +19,11 @@ _lock = threading.Lock()
 
 
 def ocr_available() -> bool:
+    """True when the optional RapidOCR extra is installed (checked without importing it)."""
+    import importlib.util
     try:
-        import rapidocr_onnxruntime  # noqa: F401
-        return True
-    except Exception:
+        return importlib.util.find_spec("rapidocr_onnxruntime") is not None
+    except (ImportError, ValueError):
         return False
 
 

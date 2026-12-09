@@ -6,7 +6,6 @@ All data lives in the throw-away database and sessions folder set up by tests/_i
 
 import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
 
-import json
 import os
 import unittest
 from datetime import datetime, timedelta

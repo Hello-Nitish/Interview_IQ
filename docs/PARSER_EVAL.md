@@ -10,32 +10,32 @@ Bold cells are below target. `mixed` counts lines that join two columns (0 is co
 
 | file | read | words | mixed | sections | skills | contact | name | engine | ms |
 |---|---|---|---|---|---|---|---|---|---|
-| single_column_right_dates.pdf | yes | 100% | - | 100% | 100% | yes | yes | ? | 47 |
-| two_column_sidebar_left.pdf | yes | 100% | **6** | **0%** | **0%** | yes | yes | ? | 30 |
-| two_column_header_band.pdf | yes | 100% | **3** | **50%** | **0%** | yes | yes | ? | 29 |
-| space_width_gaps.pdf | yes | **21%** | - | 100% | **83%** | yes | yes | ? | 39 |
-| tight_gaps.pdf | yes | **19%** | - | 100% | **83%** | yes | **no** | ? | 37 |
-| letter_spaced_headings.pdf | yes | **97%** | - | **0%** | **0%** | yes | yes | ? | 29 |
-| glyphs_ligatures.pdf | yes | **89%** | - | 100% | **0%** | yes | yes | ? | 12 |
-| table_header_footer.pdf | yes | 100% | - | 100% | **0%** | yes | yes | ? | 59 |
-| scanned_image.pdf | **no** | **0%** | - | **0%** | **0%** | yes | **no** | ? | 7 |
-| blank_page.pdf | **no** | - | - | - | - | - | - | - | 3 |
-| textboxes.docx | yes | **92%** | - | **75%** | **0%** | **no** | yes | ? | 30 |
-| header_contact_table.docx | yes | **95%** | - | 100% | 100% | **no** | yes | ? | 34 |
+| single_column_right_dates.pdf | yes | 100% | - | 100% | 100% | yes | yes | ? | 60 |
+| two_column_sidebar_left.pdf | yes | 100% | **6** | **0%** | **0%** | yes | yes | ? | 47 |
+| two_column_header_band.pdf | yes | 100% | **3** | **50%** | **0%** | yes | yes | ? | 54 |
+| space_width_gaps.pdf | yes | **21%** | - | 100% | **83%** | yes | yes | ? | 64 |
+| tight_gaps.pdf | yes | **19%** | - | 100% | **83%** | yes | **no** | ? | 59 |
+| letter_spaced_headings.pdf | yes | **97%** | - | **0%** | **0%** | yes | yes | ? | 38 |
+| glyphs_ligatures.pdf | yes | **89%** | - | 100% | **0%** | yes | yes | ? | 46 |
+| table_header_footer.pdf | yes | 100% | - | 100% | **0%** | yes | yes | ? | 47 |
+| scanned_image.pdf | **no** | **0%** | - | **0%** | **0%** | yes | **no** | ? | 8 |
+| blank_page.pdf | **no** | - | - | - | - | - | - | - | 6 |
+| textboxes.docx | yes | **92%** | - | **75%** | **0%** | **no** | yes | ? | 45 |
+| header_contact_table.docx | yes | **95%** | - | 100% | 100% | **no** | yes | ? | 50 |
 
 ## Current parser
 
 | file | read | words | mixed | sections | skills | contact | name | engine | ms |
 |---|---|---|---|---|---|---|---|---|---|
-| single_column_right_dates.pdf | yes | 100% | - | 100% | 100% | yes | yes | layout | 390 |
-| two_column_sidebar_left.pdf | yes | 100% | 0 | 100% | 100% | yes | yes | layout | 54 |
-| two_column_header_band.pdf | yes | 100% | 0 | 100% | 100% | yes | yes | layout | 54 |
-| space_width_gaps.pdf | yes | 100% | - | 100% | 100% | yes | yes | layout | 65 |
-| tight_gaps.pdf | yes | **98%** | - | 100% | 100% | yes | **no** | layout | 61 |
-| letter_spaced_headings.pdf | yes | 100% | - | 100% | 100% | yes | yes | layout | 55 |
-| glyphs_ligatures.pdf | yes | 100% | - | 100% | 100% | yes | yes | layout | 18 |
-| table_header_footer.pdf | yes | 100% | - | 100% | 100% | yes | yes | layout | 57 |
-| scanned_image.pdf | yes | 100% | - | 100% | **67%** | yes | yes | ocr | 5758 |
-| blank_page.pdf | yes | - | - | - | - | - | - | - | 6 |
-| textboxes.docx | yes | 100% | - | 100% | 100% | yes | yes | docx | 130 |
-| header_contact_table.docx | yes | 100% | - | 100% | 100% | yes | yes | docx | 35 |
+| single_column_right_dates.pdf | yes | 100% | - | 100% | 100% | yes | yes | layout | 453 |
+| two_column_sidebar_left.pdf | yes | 100% | 0 | 100% | 100% | yes | yes | layout | 81 |
+| two_column_header_band.pdf | yes | 100% | 0 | 100% | 100% | yes | yes | layout | 75 |
+| space_width_gaps.pdf | yes | 100% | - | 100% | 100% | yes | yes | layout | 90 |
+| tight_gaps.pdf | yes | **98%** | - | 100% | 100% | yes | **no** | layout | 88 |
+| letter_spaced_headings.pdf | yes | 100% | - | 100% | 100% | yes | yes | layout | 84 |
+| glyphs_ligatures.pdf | yes | 100% | - | 100% | 100% | yes | yes | layout | 28 |
+| table_header_footer.pdf | yes | 100% | - | 100% | 100% | yes | yes | layout | 69 |
+| scanned_image.pdf | yes | 100% | - | 100% | **67%** | yes | yes | ocr | 12911 |
+| blank_page.pdf | yes | - | - | - | - | - | - | - | 27 |
+| textboxes.docx | yes | 100% | - | 100% | 100% | yes | yes | docx | 643 |
+| header_contact_table.docx | yes | 100% | - | 100% | 100% | yes | yes | docx | 52 |

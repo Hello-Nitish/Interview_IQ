@@ -9,6 +9,32 @@ Evidence sources: `docs/KT_DOCUMENT.md`, `docs/PROJECT_STATUS.md`, `docs/PROJECT
 
 ---
 
+## 0. Update 2026-12-09 (after the completion pass)
+
+**Verdict now: ready for a controlled internal pilot; not yet for general launch.** The blockers below were worked through; what is left needs decisions or things this environment cannot do (listed last). Sections 1 to 9 are the 2026-12-06 report and are kept as written for the record.
+
+| Item | Status 2026-12-09 | Evidence |
+|---|---|---|
+| B1 / S1 unauthenticated launcher | Closed (2026-12-06) | Per-launch token; verified 401, 403, 200 |
+| B2 / S2 key in localStorage | Closed | Memory by default; "Remember" is opt-in; "Forget" removes it |
+| B3 / S7 requirements | Closed | `requirements.txt`, `requirements.lock`, `requirements-dev.txt`, `requirements-ocr.txt`; `pip-audit` clean |
+| B4 open E2E defects | Closed: M1, M2, M3, M4, M5, H6, L1 to L5, N2 to N6, O3 to O8 | Regression tests in `tests/test_regressions_*.py`; browser-checked at 375 and 1024 px |
+| B5 / S11 privacy notice | Implemented; **wording needs your approval** | Settings notice, consent checkbox, server rejects a key without `consent: true` |
+| B6 desktop build | Built and run; not signed, no installer | Window found to be broken and fixed (proxy); packaged sidecar and full package launched |
+| B7 frontend ownership | Closed | React builds to `frontend/build-react`; a test guards it |
+| B8 / S9 retention and delete | Implemented; **old data not purged** | Delete one, delete all, retention (opt-in), cascades, audit; purge needs your explicit yes |
+| S4, S5 | Closed | Allow-list (415), body cap (413), malformed JSON (400) |
+| S6 innerHTML audit | Closed | `audit-html-sinks.cjs`; 25 sinks; 4 unescaped values fixed |
+| S8 secret scan | In CI (gitleaks); never run on GitHub | `ci.yml` |
+| S10 audit log | Closed | `data/audit.log`, metadata only |
+| Phases A to E | Done | Parser rebuilt; keyword terms; bullet review; corpus and properties; data handling |
+| Phase 28 | Local metrics done | No WebRTC, no emotion claims, no near-live transcription |
+| Phase 29 / LoRA | Replaced | Export bundle and webhook; draft rubric packs |
+
+**Still open:** old-session purge (your yes and a backup); privacy wording; practitioner review of the rubric packs; which "Fit" feeds the composite (UI 40% vs feedback 43% in one run); first GitHub CI run; live Gemini test; real-resume evaluation; microphone prompt and a clean-machine test of the packaged app; code signing and installer.
+
+---
+
 ## 1. Existing phases (status as of 2026-12-06)
 
 | Phase | Description | Status | Evidence / gap |
