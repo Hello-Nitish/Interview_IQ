@@ -49,6 +49,17 @@ class TestDesktopWailsStack(unittest.TestCase):
         from sidecar import server
         self.assertTrue(callable(server.main))
 
+    def test_installer_ships_the_sidecar_and_removes_only_its_own_files(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "build", "windows", "installer", "project.nsi"), encoding="utf-8") as fh:
+            lines = [line.split("#")[0].strip() for line in fh]
+        self.assertIn('File /r "..\\..\\bin\\sidecar\\*.*"', lines)
+        self.assertIn('!define REQUEST_EXECUTION_LEVEL "user"', lines)
+        recursive = [line for line in lines if line.startswith("RMDir /r")]
+        self.assertTrue(recursive)
+        for line in recursive:
+            self.assertNotIn(line.split('"')[1], ("$INSTDIR", "$LOCALAPPDATA", "$LOCALAPPDATA\\InterviewIQ"))
+
     def test_go_source_files_exist_and_valid(self):
         """Verify main.go, app.go, and go.mod are present with required symbols."""
         main_path = os.path.join(project_root, "main.go")

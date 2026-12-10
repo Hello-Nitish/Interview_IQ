@@ -3,7 +3,7 @@
 **Last Updated**: 2026-12-10
 **Branch / Commit**: `feat/e2e-high-fixes` (2026-12-10 work included). No pull request yet; `main` @ `96b7da7`
 **Rollback Checkpoints**: `ckpt/pre-parser-rebuild` → `e52076c` (before the completion pass); `ckpt/pre-sop-cleanup` → `d69e3bb` (before the 2026-12-06 cleanup)
-**Environment**: Development (Windows 11). A packaged build exists: `python scripts/build_sidecar.py` then `wails build`.
+**Environment**: Development (Windows 11). Release builds exist: `python scripts/build_sidecar.py` then `wails build -nsis` (installer, unsigned) or `wails build` (app plus `sidecar/` folder, zippable).
 
 ---
 
@@ -27,13 +27,14 @@
 
 ## 2. Verified Test Baselines (The Iron Law Proof)
 All lines re-measured on 2026-12-10 except the parser corpus (2026-12-09). The CI steps were run locally on Windows with Python 3.11; the dependencies also resolve for Linux 3.11 and 3.12, where the tests have not been run.
-- **Python**: `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"` → `Ran 407 tests`, `OK` (exit 0). Includes 15 Hypothesis property tests (skipped if `hypothesis` is absent).
+- **Python**: `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"` → `Ran 408 tests`, `OK` (exit 0). Includes 15 Hypothesis property tests (skipped if `hypothesis` is absent).
 - **Go**: `go vet ./...` clean, `gofmt -l .` empty, `go test ./... -count=1`: `ok interviewiq`, `ok interviewiq/internal/sidecar` (18 passing tests).
 - **Static checks**: pyflakes clean (apart from deliberate `_isolation` imports), `bandit -ll` clean, `pip-audit` on `requirements.lock` clean, HTML sink audit clean (25 sinks), stylesheet rebuild produces no diff, `node --check` passes on the inline script and `live-audio.js`.
 - **Parser corpus** (`docs/PARSER_EVAL.md`, 12 synthetic layouts): files passing every check went from 1 to 7 of 12; two-column Skills section 0% → 100%; word recall on LaTeX-style PDFs 20% → 98–100%; letter-spaced headings found; scans read with OCR.
 - **Packaged build**: an offline journey through the rebuilt `sidecar.exe` (parse, analysis, 30 questions, scoring, feedback, curriculum, both PDFs, export bundle, voice, delete) passed on single-sentence clips; the portable zip (130 MB), extracted to a temporary folder, started and ran its own sidecar.
 - **Browser**: instant demo, full pipeline, 30-question exam (keyboard answering, Ctrl+K, Esc), scoring, curriculum ticks surviving a full reload, fit and dossier PDF and zip downloads, drag-and-drop of a PDF and a DOCX, 375 px mobile drawer, 1024 px layout.
 - **Voice, 2026-12-10**: in the browser with a synthetic speech clip as the microphone, consent off sent nothing; consent on showed the first sentence while still recording, and Google heard one word wrong ("built" as "bought"). A real microphone was not used.
+- **Installer** (NSIS 3.13, 99 MB, per user): silent install into a temporary folder, app and sidecar started, uninstall removed shortcuts, registry entry and installed files and kept a planted file and the user data. The interactive wizard pages were not clicked through.
 - **Not run**: live Gemini calls (no key; every run used the offline path), CI on GitHub (no pull request or push to `main` yet), the packaged app's microphone permission prompt, a second machine without the developer tools.
 
 ## 3. Active Invariants (DO NOT BREAK)
@@ -58,7 +59,7 @@ All lines re-measured on 2026-12-10 except the parser corpus (2026-12-09). The C
   - Old saved sessions (`data/interviewiq.db`) are left as they are. Nothing was deleted; Settings offers retention and "delete all".
 - **Needs the owner**:
   1. Submit the pull request into `main`; CI runs only on a pull request or `main`.
-  2. An installer needs NSIS (a download), and signing needs a code-signing certificate.
+  2. Signing the app and installer needs a code-signing certificate.
   3. A Gemini key, real resumes and a second machine for real-world testing.
 - **Known limits**: transcription uses Google's free web speech endpoint (no service guarantee), which returns one utterance per request and can miss a sentence (chunks are cut at pauses and the UI says when a part is missing); the Gemini path is untested here; OCR can misread text; the corpus is synthetic.
 
@@ -67,11 +68,11 @@ All lines re-measured on 2026-12-10 except the parser corpus (2026-12-09). The C
 2. [ ] Put 20–30 anonymised real resumes in a git-ignored folder with a `truth.json` and run `python scripts/eval_parser.py --dir <folder>`.
 3. [ ] Test with a real Gemini key: onboarding, rewrites (guard rejection rate), key validation with consent.
 4. [ ] Unzip the portable build on a machine without Python; check the window and the microphone prompt.
-5. [ ] Installer and code signing.
+5. [ ] Code signing; click through the installer wizard once on a second machine.
 6. [ ] Practitioner review of the three rubric packs.
 
 **Where to resume**
-1. Run the Python suite (Section 2). Expect `Ran 407 tests` and `OK`.
+1. Run the Python suite (Section 2). Expect `Ran 408 tests` and `OK`.
 2. `launch.bat` for the browser app, or `python scripts/build_sidecar.py` then `wails build` for the desktop app.
 3. Start with Section 5, item 1.
 
