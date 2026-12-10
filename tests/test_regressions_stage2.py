@@ -196,6 +196,18 @@ class L5ReadinessHonestyTests(unittest.TestCase):
         self.assertTrue(fb["score_inputs"]["test_score_assumed"])
         self.assertEqual(fb["overall_readiness_score"], round(0.45 * 65.0 + 0.55 * 70.0, 1))
 
+    def test_composite_uses_the_technical_match_shown_on_screen(self):
+        from agents.feedback_agent import FeedbackAgent
+        fit = {"technical_match_pct": 40.0, "placement_readiness_score": 58.0,
+               "placement_readiness_basis": "offline_estimate"}
+        fb = FeedbackAgent()._generate_failsafe_unified_feedback(fit, {"percentage": 60.0}, unified_topics=[])
+        self.assertEqual(fb["overall_readiness_score"], round(0.45 * 40.0 + 0.55 * 60.0, 1))
+        self.assertEqual(fb["fit_score"], 40.0)
+        self.assertFalse(fb["score_inputs"]["fit_score_assumed"])
+        # A technical match of 0 is a measured value, not a missing one.
+        self.assertEqual(FeedbackAgent._fit_input({"technical_match_pct": 0.0}), (0.0, False))
+        self.assertEqual(FeedbackAgent._fit_input({"technical_rating": {"technical_match_pct": "80%"}}), (80.0, False))
+
     def test_pdfs_print_missing_values_as_missing(self):
         from utils.pdf_exporter import PDFDossierExporter
         fit_text = _pdf_text(PDFDossierExporter.generate_fit_report_pdf({}, candidate_name="Priya"))

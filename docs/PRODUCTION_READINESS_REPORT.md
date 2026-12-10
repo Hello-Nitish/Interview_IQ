@@ -9,6 +9,10 @@ Evidence sources: `docs/KT_DOCUMENT.md`, `docs/PROJECT_STATUS.md`, `docs/PROJECT
 
 ---
 
+## 0.1 Update 2026-12-10 (release build)
+
+**Verdict: ready for a pilot as a portable, unsigned Windows app; not yet for general launch.** CI steps pass locally (407 Python tests, Go vet and tests, sink audit, stylesheet, bandit, pip-audit with no known vulnerabilities). The packaged app passed an offline journey and starts from an extracted zip. The composite now uses the technical match everywhere, and the privacy notice covers interview answers. Before general launch: a green CI run on GitHub, a live Gemini test, real-resume evaluation, a second-machine test, practitioner review of the rubric packs, an installer and code signing.
+
 ## 0. Update 2026-12-09 (after the completion pass)
 
 **Verdict now: ready for a controlled internal pilot; not yet for general launch.** The blockers below were worked through; what is left needs decisions or things this environment cannot do (listed last). Sections 1 to 9 are the 2026-12-06 report and are kept as written for the record.

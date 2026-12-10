@@ -1,7 +1,7 @@
 # 🚀 Project Status & Knowledge Transfer — InterviewIQ
 
 **Last Updated**: 2026-12-10
-**Branch / Commit**: `feat/e2e-high-fixes`: pushed up to `dd1bc37`; the 2026-12-10 work is committed locally on top, not pushed. No pull request yet; `main` @ `96b7da7`
+**Branch / Commit**: `feat/e2e-high-fixes` (2026-12-10 work included). No pull request yet; `main` @ `96b7da7`
 **Rollback Checkpoints**: `ckpt/pre-parser-rebuild` → `e52076c` (before the completion pass); `ckpt/pre-sop-cleanup` → `d69e3bb` (before the 2026-12-06 cleanup)
 **Environment**: Development (Windows 11). A packaged build exists: `python scripts/build_sidecar.py` then `wails build`.
 
@@ -26,18 +26,18 @@
 - **Skills used**: `/sop`, `/testing`, `/project-kt`.
 
 ## 2. Verified Test Baselines (The Iron Law Proof)
-Python and Go re-measured on 2026-12-10 (406 tests OK, 38 more than before; `go test ./...` ok). The other lines are from 2026-12-09.
-- **Python**: `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"` → `Ran 406 tests`, `OK` (exit 0). Includes 15 Hypothesis property tests (skipped if `hypothesis` is absent).
+All lines re-measured on 2026-12-10 except the parser corpus (2026-12-09). The CI steps were run locally on Windows with Python 3.11; the dependencies also resolve for Linux 3.11 and 3.12, where the tests have not been run.
+- **Python**: `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"` → `Ran 407 tests`, `OK` (exit 0). Includes 15 Hypothesis property tests (skipped if `hypothesis` is absent).
 - **Go**: `go vet ./...` clean, `gofmt -l .` empty, `go test ./... -count=1`: `ok interviewiq`, `ok interviewiq/internal/sidecar` (18 passing tests).
 - **Static checks**: pyflakes clean (apart from deliberate `_isolation` imports), `bandit -ll` clean, `pip-audit` on `requirements.lock` clean, HTML sink audit clean (25 sinks), stylesheet rebuild produces no diff, `node --check` passes on the inline script and `live-audio.js`.
 - **Parser corpus** (`docs/PARSER_EVAL.md`, 12 synthetic layouts): files passing every check went from 1 to 7 of 12; two-column Skills section 0% → 100%; word recall on LaTeX-style PDFs 20% → 98–100%; letter-spaced headings found; scans read with OCR.
-- **Packaged build**: `sidecar.exe` alone and the full package launched from a neutral folder were run and exercised (UI, token auth, PDF parse, synonyms, rubric packs, bullet review, PDF export, data location).
+- **Packaged build**: an offline journey through the rebuilt `sidecar.exe` (parse, analysis, 30 questions, scoring, feedback, curriculum, both PDFs, export bundle, voice, delete) passed on single-sentence clips; the portable zip (130 MB), extracted to a temporary folder, started and ran its own sidecar.
 - **Browser**: instant demo, full pipeline, 30-question exam (keyboard answering, Ctrl+K, Esc), scoring, curriculum ticks surviving a full reload, fit and dossier PDF and zip downloads, drag-and-drop of a PDF and a DOCX, 375 px mobile drawer, 1024 px layout.
 - **Voice, 2026-12-10**: in the browser with a synthetic speech clip as the microphone, consent off sent nothing; consent on showed the first sentence while still recording, and Google heard one word wrong ("built" as "bought"). A real microphone was not used.
-- **Not run**: live Gemini calls (no key; every run used the offline path), CI on GitHub (no pull request or push to `main` yet), the packaged app's microphone permission prompt.
+- **Not run**: live Gemini calls (no key; every run used the offline path), CI on GitHub (no pull request or push to `main` yet), the packaged app's microphone permission prompt, a second machine without the developer tools.
 
 ## 3. Active Invariants (DO NOT BREAK)
-- Composite = 0.45 × Fit + 0.55 × Test; Technical Match = (Matched / Total Mandatory) × 100. Unchanged. See open decision 4 below: the UI and the feedback agent use different "Fit" inputs.
+- Composite = 0.45 × Fit + 0.55 × Test; Technical Match = (Matched / Total Mandatory) × 100. "Fit" is the technical match everywhere: the screen, the saved report and the PDF (decided 2026-12-10).
 - Gemini pacer ≤ 12 RPM; two-tier SHA-256 cache.
 - `/health` stays unauthenticated; every other `/api/*` route requires the bearer token when one is set.
 - `/api/auth/validate-key` and `/api/voice/transcribe` require `consent: true`. Without a key, and with transcription off, resume and audio stay on the computer unless the user sends them (webhook).
@@ -50,29 +50,30 @@ Python and Go re-measured on 2026-12-10 (406 tests OK, 38 more than before; `go 
 - Do not touch `data/` or `.env`. Commit only when asked.
 
 ## 4. Current Work in Progress & Blockers
-- **In progress**: nothing. The 2026-12-10 work (near-live transcription, content score, recruiter checks) is complete and committed locally.
-- **Needs your decision or action**:
-  1. **Old saved sessions** (`data/interviewiq.db`, about 1,600 sessions, many from test runs): not purged. Settings now offers a retention period and "delete all"; I did not delete anything. A backup first is advisable.
-  2. **Privacy notice wording** (Settings) is a draft; it needs your approval.
-  3. **Rubric packs** are drafts; each needs review by a practitioner (finance, clinical research, law).
-  4. **Which "Fit" feeds the composite.** The Diagnostics card computes 0.45 × technical match + 0.55 × test; the feedback agent uses `placement_readiness_score` (offline: 40 + 0.45 × match). They can differ by a few points (observed 40% vs 43%). Pick one and the other follows.
-  5. **Push** the 2026-12-10 commit, then open the pull request; CI runs only on a pull request or `main`.
-  6. **Release**: a code-signing certificate and an installer are not done. The packaged sidecar is 330 MB.
+- **In progress**: nothing.
+- **Decided on 2026-12-10** (delegated by the owner):
+  - "Fit" in the composite is the technical match. The offline readiness estimate stays a separate, labelled figure in the fit report.
+  - Privacy notice: wording updated to say interview answers go to Gemini when a key is used, and adopted.
+  - Rubric packs stay, shown in the app as drafts, until a practitioner reviews them.
+  - Old saved sessions (`data/interviewiq.db`) are left as they are. Nothing was deleted; Settings offers retention and "delete all".
+- **Needs the owner**:
+  1. Submit the pull request into `main`; CI runs only on a pull request or `main`.
+  2. An installer needs NSIS (a download), and signing needs a code-signing certificate.
+  3. A Gemini key, real resumes and a second machine for real-world testing.
 - **Known limits**: transcription uses Google's free web speech endpoint (no service guarantee), which returns one utterance per request and can miss a sentence (chunks are cut at pauses and the UI says when a part is missing); the Gemini path is untested here; OCR can misread text; the corpus is synthetic.
 
 ## 5. Next Immediate Actionable Tasks
-1. [ ] Decide the five items above, starting with the old-session purge (needs a backup and your explicit yes).
-2. [ ] Push, open the pull request and fix whatever the first CI run finds.
-3. [ ] Put 20–30 anonymised real resumes in a git-ignored folder with a `truth.json` and run `python scripts/eval_parser.py --dir <folder>` to measure real-world parsing.
-4. [ ] Test with a real Gemini key: onboarding, rewrites (guard rejection rate), key validation with consent.
-5. [ ] Test the packaged app's microphone prompt and the Wails window on a clean machine (no Python, no project folder).
-6. [ ] Installer and code signing; consider shrinking the sidecar (OCR stays optional).
-7. [ ] Practitioner review of the three rubric packs.
+1. [ ] Open the pull request and fix whatever the first CI run finds.
+2. [ ] Put 20–30 anonymised real resumes in a git-ignored folder with a `truth.json` and run `python scripts/eval_parser.py --dir <folder>`.
+3. [ ] Test with a real Gemini key: onboarding, rewrites (guard rejection rate), key validation with consent.
+4. [ ] Unzip the portable build on a machine without Python; check the window and the microphone prompt.
+5. [ ] Installer and code signing.
+6. [ ] Practitioner review of the three rubric packs.
 
 **Where to resume**
-1. Run the Python suite (Section 2). Expect `Ran 406 tests` and `OK`.
+1. Run the Python suite (Section 2). Expect `Ran 407 tests` and `OK`.
 2. `launch.bat` for the browser app, or `python scripts/build_sidecar.py` then `wails build` for the desktop app.
-3. Start with Section 4, item 1.
+3. Start with Section 5, item 1.
 
 ---
 
