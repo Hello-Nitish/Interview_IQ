@@ -1725,3 +1725,9 @@ Executed the complete user-mandated Multi-Agent Orchestration Framework:
 
 - **Decided:** the repository is public, and the study names other companies, describes their faults and lists test records left on their sites. It stays on the owner's computer and is ignored by git. The adoption table remains.
 - **History:** the commits from the one that added it onwards were rewritten the same day and force-pushed, so no commit on a branch contains it.
+
+## 2026-12-10 — Resume layout test and rubric review
+
+- **Fixed:** phone read from a year range; skill "R" read from an initial; OCR headings and names without spaces; a missing education heading; everyday words selecting the wrong rubric pack.
+- **Report:** `docs/RUBRIC_PACK_REVIEW.md`. AI review only; the packs stay drafts.
+- **Open:** real resumes; a practitioner's review of the packs; OCR word spacing.

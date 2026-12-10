@@ -77,7 +77,8 @@ def _finding(fid: str, severity: str, label: str, detail: str, fix: str, evidenc
 def _heading_key(line: str) -> Optional[str]:
     cleaned = re.sub(r"^[#\s]+", "", line).strip().rstrip(":").strip().lower()
     cleaned = re.sub(r"\s+", " ", cleaned)
-    return HEADING_LOOKUP.get(cleaned)
+    return HEADING_LOOKUP.get(cleaned) or next(
+        (key for alias, key in HEADING_LOOKUP.items() if alias.replace(" ", "") == cleaned.replace(" ", "")), None)
 
 
 def _real_phones(text: str) -> List[str]:
