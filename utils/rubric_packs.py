@@ -18,6 +18,10 @@ from typing import Any, Dict, List, Optional
 PACK_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "rubrics")
 MIN_SCORE = 3            # distinct detection keywords that must appear before a pack is suggested
 REQUIRED = ("id", "title", "status", "detect", "dimensions")
+# Words that many unrelated jobs use. They count, but cannot select a pack on their own:
+# 'GCP' is also Google's cloud, and HR or sales jobs mention contracts and compliance.
+GENERIC = frozenset({"gcp", "protocol", "data management", "contract", "compliance", "regulatory",
+                     "drafting", "audit", "risk management", "portfolio"})
 
 
 def load_packs(directory: str = PACK_DIR) -> List[Dict[str, Any]]:
@@ -49,7 +53,7 @@ def detect_pack(jd_text: str, packs: Optional[List[Dict[str, Any]]] = None) -> O
         hits = _score(pack, jd_text or "")
         if len(hits) > len(best_hits):
             best, best_hits = pack, hits
-    if best is None or len(best_hits) < MIN_SCORE:
+    if best is None or len(best_hits) < MIN_SCORE or set(best_hits) <= GENERIC:
         return None
     return {
         "id": best["id"], "title": best["title"], "status": best["status"],

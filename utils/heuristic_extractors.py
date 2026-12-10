@@ -17,9 +17,10 @@ MARKDOWN_HEADING = re.compile(r"^\s*#{1,6}\s+")
 SECTION_HEADINGS = {
     "summary": ("summary", "profile", "objective", "about me", "professional summary",
                 "career summary", "executive summary", "career objective"),
-    "education": ("education", "academic", "academic background", "education & training"),
+    "education": ("education", "academic", "academic background", "education & training", "academics",
+                  "academic qualifications", "educational qualifications"),
     "experience": ("experience", "work experience", "employment", "internship", "professional experience",
-                   "employment history", "work history"),
+                   "employment history", "work history", "internships"),
     "projects": ("projects", "project experience", "key projects", "academic projects", "selected projects"),
     "skills": ("skills", "technical skills", "core competencies", "competencies", "key skills"),
     "certifications": ("certification", "certifications", "licenses", "courses", "certifications & achievements",
@@ -40,6 +41,7 @@ YEAR_PATTERN = re.compile(r"\b(19|20)\d{2}\b(?:\s*[-–]\s*(?:(19|20)\d{2}|Prese
 # Unbounded runs made search quadratic on long lines with no "@".
 EMAIL_PATTERN = re.compile(r"[\w.+-]{1,64}@[\w-]{1,255}\.[\w.-]{1,255}")
 PHONE_PATTERN = re.compile(r"(?<!\d)(\+?\d[\d\s\-()]{8,}\d)(?!\d)")
+YEAR_RANGE_ONLY = re.compile(r"(19|20)\d{2}\s*-\s*(19|20)\d{2}")
 LINKEDIN_PATTERN = re.compile(r"(?:https?://)?(?:www\.)?linkedin\.com/[\w\-/]+", re.IGNORECASE)
 GITHUB_PATTERN = re.compile(r"(?:https?://)?(?:www\.)?github\.com/[\w\-/]+", re.IGNORECASE)
 YEARS_PATTERN = re.compile(r"(\d{1,2})\s*\+?\s*(?:years|yrs|year)\b", re.IGNORECASE)
@@ -70,6 +72,11 @@ def skill_in_text(skill: str, text: str) -> bool:
     skill_tokens = _tokens(skill)
     if not skill_tokens:
         return False
+    name = skill.strip()
+    if len(name) == 1 and name.isalpha():
+        # A one-letter language must not be read from an initial ('R. Iyer') or from 'R&D'.
+        pattern = r"(?<![\w&+#'.-])" + name.upper() + r"(?![\w&+#'-]|\.[ \t]*[A-Z])"
+        return re.search(pattern, text or "") is not None
     text_tokens = _tokens(text)
     n = len(skill_tokens)
     return any(text_tokens[i:i + n] == skill_tokens for i in range(len(text_tokens) - n + 1))
@@ -97,7 +104,9 @@ def requirement_matches(requirement: str, skills: List[str]) -> bool:
 
 def extract_contact(text: str) -> Dict[str, str]:
     email = EMAIL_PATTERN.search(text or "")
-    phone = PHONE_PATTERN.search(text or "")
+    # A year range such as '2018 - 2021' also fits the digit pattern; it is not a phone number.
+    phone = next((m for line in (text or "").split("\n") for m in PHONE_PATTERN.finditer(line)
+                  if len(re.sub(r"\D", "", m.group(1))) >= 8 and not YEAR_RANGE_ONLY.fullmatch(m.group(1).strip())), None)
     linkedin = LINKEDIN_PATTERN.search(text or "")
     github = GITHUB_PATTERN.search(text or "")
     return {
@@ -126,6 +135,10 @@ def extract_name(lines: List[str]) -> Optional[str]:
         tokens = line.split()
         if 2 <= len(tokens) <= 4 and all(re.fullmatch(r"[A-Za-z][A-Za-z.'-]*", t) for t in tokens):
             return line.title() if line.isupper() else line
+    # A scan read by OCR can join the two names on the first line: 'MeeraNair'.
+    joined = re.fullmatch(r"([A-Z][a-z]{2,})([A-Z][a-z]{2,})", lines[0].strip()) if lines else None
+    if joined and not any(word in lines[0].lower() for word in NAME_STOP_WORDS):
+        return " ".join(joined.groups())
     return None
 
 
@@ -133,8 +146,10 @@ def _heading_key(line: str) -> Optional[str]:
     cleaned = line.strip().rstrip(":").strip().lower()
     if len(cleaned) > 40:
         return None
+    # OCR of a scan often drops the spaces ('CORECOMPETENCIES'), so compare without them.
+    joined = cleaned.replace(" ", "")
     for key, aliases in SECTION_HEADINGS.items():
-        if cleaned in aliases:
+        if cleaned in aliases or joined in (alias.replace(" ", "") for alias in aliases):
             return key
     return None
 
