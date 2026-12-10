@@ -1713,3 +1713,10 @@ Executed the complete user-mandated Multi-Agent Orchestration Framework:
 - **Release:** sidecar and desktop app rebuilt; portable zip of 130 MB under `build/bin/`, not committed.
 - **Verification:** 407 Python tests, Go vet and tests, sink audit, stylesheet, bandit and pip-audit passed locally; offline journey on the packaged sidecar passed except a two-sentence clip (recogniser limit; single sentences transcribe).
 - **Open:** pull request and first CI run; Gemini key test; real resumes; second-machine test; installer and signing.
+
+## 2026-12-10 — Windows installer
+
+- **Approved:** download of NSIS 3.13. SHA-256 matched Microsoft's winget manifest, Defender found nothing; the file is unsigned.
+- **Added:** `build/windows/installer/project.nsi`, per user, ships the sidecar. The Wails template was not used as is: it left the sidecar out, needed admin rights and removed the whole install folder.
+- **Verified:** silent install, launch, uninstall; a planted file and the user data survived. 408 tests OK.
+- **Open:** code signing; wizard pages and microphone on a second machine.

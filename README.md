@@ -121,6 +121,14 @@ with the WebView2 runtime). The build is not code-signed, so Windows SmartScreen
 A packaged app keeps its data in `%LOCALAPPDATA%\InterviewIQ`. Scanned-PDF OCR is left out unless you
 build with `--with-ocr`.
 
+For a Windows installer, also install [NSIS](https://nsis.sourceforge.io/) and put `makensis` on PATH:
+```powershell
+wails build -nsis
+```
+`build/bin/InterviewIQ-amd64-installer.exe` installs for the current user, without administrator rights,
+into `%LOCALAPPDATA%\Programs\InterviewIQ`. Uninstalling keeps your data in
+`%LOCALAPPDATA%\InterviewIQ` and clears the app's window profile, including a remembered API key.
+
 ---
 
 ## 🧪 Automated Tests
