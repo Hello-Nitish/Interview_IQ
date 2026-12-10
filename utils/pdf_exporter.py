@@ -259,13 +259,14 @@ class PDFDossierExporter:
         decision = fit_data.get("decision_engine", {}).get("final_decision") or "NOT DECIDED"
         rule_trig = fit_data.get("decision_engine", {}).get("governing_rule_triggered") or "No decision rule was evaluated in this session."
         alt_role = fit_data.get("decision_engine", {}).get("alternative_role_routing") or "None suggested"
-        comp_readiness = feedback.get("overall_readiness_score") or feedback.get("composite_readiness_score") or fit_data.get("placement_readiness_score")
+        # No composite without a feedback report: the fit analysis alone has no test result in it.
+        comp_readiness = feedback.get("overall_readiness_score")
+        if comp_readiness is None:
+            comp_readiness = feedback.get("composite_readiness_score")
         inputs = feedback.get("score_inputs") or {}
         comp_caption = "45% Fit + 55% Test"
         if inputs.get("fit_score_assumed") or inputs.get("test_score_assumed"):
             comp_caption += " (some inputs assumed)"
-        elif inputs.get("fit_score_basis") == "offline_estimate" or fit_data.get("placement_readiness_basis") == "offline_estimate":
-            comp_caption += " (offline estimate)"
         test_pct = test_results.get("percentage", 0.0)
 
         metric_cards = [

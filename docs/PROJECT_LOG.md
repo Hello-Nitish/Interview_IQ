@@ -1704,3 +1704,12 @@ Executed the complete user-mandated Multi-Agent Orchestration Framework:
 - **Recogniser limit found:** Google answers one utterance per request; two sentences with a pause came back as one or as nothing. Chunks now end at every sentence-length pause, and an unrecognised part is reported.
 - **Verification:** 406 Python tests OK, Go tests OK; browser run of voice (synthetic clip), parse check, content score, 375 px.
 - **Open:** push and pull request; old-session purge; wording and rubric review; "Fit" input; Gemini key test; real resumes; installer (NSIS not installed) and code signing; real microphone in the packaged app.
+
+## 2026-12-10 — Release build
+
+- **Request:** take the project to the production stage and decide the open points.
+- **Fixed:** the saved report and PDF used the offline readiness estimate as "Fit" while the screen used the technical match; all use the technical match now. A fit report with no test result no longer prints a composite.
+- **Decided:** privacy wording updated (interview answers go to Gemini); rubric packs stay labelled drafts; old sessions left untouched.
+- **Release:** sidecar and desktop app rebuilt; portable zip of 130 MB under `build/bin/`, not committed.
+- **Verification:** 407 Python tests, Go vet and tests, sink audit, stylesheet, bandit and pip-audit passed locally; offline journey on the packaged sidecar passed except a two-sentence clip (recogniser limit; single sentences transcribe).
+- **Open:** pull request and first CI run; Gemini key test; real resumes; second-machine test; installer and signing.
