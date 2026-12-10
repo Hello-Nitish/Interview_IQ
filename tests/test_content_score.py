@@ -1,7 +1,7 @@
 """
 tests/test_content_score.py
-Content score, recruiter checks and the flattened-skills-table check (2026-12-10), built from the
-reverse-engineering report of public resume checkers.
+Content score, recruiter checks and the flattened-skills-table check (2026-12-10), built from a
+study of public resume checkers.
 """
 
 import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)

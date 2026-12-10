@@ -208,7 +208,7 @@ Ordered by value to the candidate and by how much they depend on the document-to
 
 ## 8. Correction and what was adopted (2026-12-10)
 
-**Correction to sections 1, 2.3 and 5.** A later study (`ATS_REVERSE_ENGINEERING_REPORT.md`, 2026-12-05) found two exceptions to "no vendor publishes a formula". ATS Verification publishes its parse formula, `100 - 15 x critical - 5 x warning - 1 x info`, and Hirenix ships its eight category weights to the browser; a real scan matched both. They are each one vendor's convention. Neither is "the ATS score".
+**Correction to sections 1, 2.3 and 5.** A later study (2026-12-05, not published in this repository) found two exceptions to "no vendor publishes a formula". ATS Verification publishes its parse formula, `100 - 15 x critical - 5 x warning - 1 x info`, and Hirenix ships its eight category weights to the browser; a real scan matched both. They are each one vendor's convention. Neither is "the ATS score".
 
 | Finding in the study | In InterviewIQ | Where |
 |---|---|---|
