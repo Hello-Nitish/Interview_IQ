@@ -71,9 +71,11 @@ POST_ROUTES = [
     "/api/pipeline/curriculum",
     "/api/curriculum/toggle-task",
     "/api/voice/transcribe",
+    "/api/voice/analyze",
     "/api/semantic/similarity",
     "/api/export/pdf",
     "/api/analysis/keyword-coverage",
+    "/api/analysis/content-score",
 ]
 
 

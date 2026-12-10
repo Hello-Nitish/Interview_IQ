@@ -10,6 +10,7 @@
        Rebuild after changing classes: cd frontend/vanilla && npm run build -->
   <link rel="stylesheet" href="assets/app.css" />
   <script src="assets/live-audio.js"></script>
+  <script src="assets/voice-capture.js"></script>
 
   <style>
     :root {
@@ -815,6 +816,7 @@
 
         <!-- Keyword coverage: deterministic, explainable, not part of the fit score -->
         <div id="keywordCoveragePanel" class="ent-card p-4 hidden"></div>
+        <div id="contentScorePanel" class="ent-card p-4 hidden"></div>
         <div id="bulletReviewPanel" class="ent-card p-4 hidden"></div>
         <div id="rubricPanel" class="ent-card p-4 hidden"></div>
 
@@ -1081,7 +1083,7 @@
           <!-- Waveform Console -->
           <div class="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 gap-4">
             <canvas id="waveformCanvas" width="500" height="70" class="w-full max-w-lg h-16 rounded-lg bg-white border border-slate-200 shadow-inner" role="img" aria-label="Live microphone level"></canvas>
-            <div id="liveAudioReadout" class="text-[11px] font-mono text-slate-500" aria-live="off">Level, pitch and pauses appear here while you record. Nothing leaves this computer.</div>
+            <div id="liveAudioReadout" class="text-[11px] font-mono text-slate-500" aria-live="off">Level, pitch and pauses are measured on this computer while you record.</div>
             
             <div class="flex items-center gap-3">
               <button onclick="toggleRecording()" id="recordBtn" class="btn-action px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm flex items-center gap-2 transition">
@@ -1090,6 +1092,10 @@
               </button>
               <span id="recordTimer" class="font-mono text-xs text-slate-500 font-semibold">00:00</span>
             </div>
+            <label class="flex items-start gap-2 text-[11px] text-slate-600 max-w-lg">
+              <input type="checkbox" id="voiceConsent" onchange="saveVoiceConsent()" class="mt-0.5 rounded border-slate-300" />
+              <span>Transcribe my answer. The recording is sent to Google's speech service a few seconds at a time, and the text appears while you speak. Leave this off to keep your audio on this computer.</span>
+            </label>
           </div>
 
           <!-- Voice Metrics HUD -->
@@ -1120,7 +1126,7 @@
 
           <div id="voiceTranscriptBox" class="ent-inset p-4 bg-white hidden">
             <div class="text-[10px] font-bold uppercase text-slate-400 font-mono mb-1">Transcribed Response</div>
-            <p id="voiceTranscript" class="text-xs text-slate-700 font-mono leading-relaxed"></p>
+            <p id="voiceTranscript" class="text-xs text-slate-700 font-mono leading-relaxed whitespace-pre-line" aria-live="polite"></p>
           </div>
         </div>
 
@@ -1390,7 +1396,7 @@
       <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider font-mono">Google Gemini API Key</label>
       <input type="password" id="modalApiKeyInput" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs font-mono text-slate-900 focus:outline-none focus:bg-white focus:border-blue-500" placeholder="AIzaSy..." />
       <div class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2.5 leading-relaxed" id="privacyNotice">
-        <strong class="text-slate-800">Privacy notice.</strong> With a Gemini key, the text of the resume and job description you analyse is sent to Google's Gemini API to produce the analysis; see Google's Gemini API terms for how Google handles it. Without a key, nothing leaves this computer. Saved sessions are stored unencrypted in this app's data folder on this computer. You can delete them below.
+        <strong class="text-slate-800">Privacy notice.</strong> With a Gemini key, the text of the resume and job description you analyse is sent to Google's Gemini API to produce the analysis; see Google's Gemini API terms for how Google handles it. If you turn on transcription in the voice simulator, your recording is sent to Google's speech service. Without a key and with transcription off, your resume and audio stay on this computer unless you send them yourself, for example with the webhook. Saved sessions are stored unencrypted in this app's data folder on this computer. You can delete them below.
       </div>
       <label class="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer">
         <input type="checkbox" id="consentInput" class="mt-0.5 rounded border-slate-300" />
@@ -1503,8 +1509,6 @@
       examTimerInterval: null,
       proctorViolations: 0,
       isRecording: false,
-      mediaRecorder: null,
-      audioChunks: [],
     };
 
     // Preset Benchmarks
@@ -1683,6 +1687,26 @@
       return notes;
     }
 
+    // Personal-detail flags. They never change the parse score.
+    function renderRecruiterFlags(panel, recruiter) {
+      if (!recruiter || !Array.isArray(recruiter.flags)) return;
+      const box = document.createElement("div");
+      box.className = "flex flex-col gap-1 border-t border-slate-100 pt-1.5";
+      const title = document.createElement("span");
+      title.className = "font-semibold";
+      title.textContent = recruiter.flags.length
+        ? `Recruiter checks: ${recruiter.flags.length} of ${recruiter.checked} flagged (not part of the score)`
+        : `Recruiter checks: nothing flagged in ${recruiter.checked}`;
+      box.appendChild(title);
+      recruiter.flags.forEach((f) => {
+        const row = document.createElement("span");
+        row.className = "text-slate-500";
+        row.textContent = `${f.label}. ${f.advice}`;
+        box.appendChild(row);
+      });
+      panel.appendChild(box);
+    }
+
     function renderResumeReadability(readability, parsedText, parsed) {
       const panel = document.getElementById("resumeReadability");
       if (!panel) return;
@@ -1716,6 +1740,8 @@
         });
         panel.appendChild(list);
       }
+
+      renderRecruiterFlags(panel, readability.recruiter);
 
       if (notes.length) {
         const noteList = document.createElement("ul");
@@ -1944,6 +1970,7 @@
       appState.fitReport = null;
       appState.keywordCoverage = null;
       appState.bulletReview = null;
+      appState.contentScore = null;
       appState.rubricPack = null;
       appState.questionBank = null;
       appState.onlineTest = null;
@@ -2048,6 +2075,18 @@
           appState.keywordCoverage = null;
         }
 
+        // Content score: rule-based, shown on its own. Advisory as well.
+        try {
+          const csRes = await apiFetch(`${API_BASE}/api/analysis/content-score`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ resume_text: resume, jd_text: jd }),
+          }).then(readJson);
+          appState.contentScore = csRes.success ? csRes : null;
+        } catch (_) {
+          appState.contentScore = null;
+        }
+
         // Bullet review (Phase C). Advisory as well: a failure here never blocks the analysis.
         try {
           const brRes = await apiFetch(`${API_BASE}/api/analysis/bullet-review`, {
@@ -2150,6 +2189,67 @@
 
     // Renders the keyword coverage report. Every value comes from the resume or JD, so it is escaped.
     // Phase C panel. Built with textContent only: every value comes from the resume or the server.
+    // Content score. Built with textContent: details quote the resume and the job description.
+    const CONTENT_BANDS = {
+      strong: ["Strong", "text-emerald-700"], fair: ["Fair", "text-amber-700"], needs_work: ["Needs work", "text-rose-700"],
+    };
+
+    function renderContentScore() {
+      const panel = document.getElementById("contentScorePanel");
+      if (!panel) return;
+      panel.replaceChildren();
+      const report = appState.contentScore;
+      if (!report) { panel.classList.add("hidden"); return; }
+      const el = (tag, cls, text) => {
+        const node = document.createElement(tag);
+        node.className = cls;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      };
+      const [bandLabel, bandClass] = CONTENT_BANDS[report.band] || CONTENT_BANDS.needs_work;
+
+      const head = el("div", "flex items-start justify-between gap-3 mb-2");
+      const titles = el("div", "min-w-0");
+      titles.appendChild(el("div", "text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono", "Content score (not an ATS score)"));
+      titles.appendChild(el("div", "text-[11px] text-slate-500 mt-0.5", report.note));
+      if (report.skipped) titles.appendChild(el("div", "text-[11px] text-slate-500", report.skipped));
+      head.appendChild(titles);
+      head.appendChild(el("div", `text-sm font-bold font-mono shrink-0 ${bandClass}`, `${report.score}/100 · ${bandLabel}`));
+      panel.appendChild(head);
+
+      const grid = el("div", "grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1");
+      report.categories.forEach((cat) => {
+        const details = el("details", "text-xs");
+        const summary = el("summary", "cursor-pointer flex items-center gap-2");
+        summary.appendChild(el("span", "flex-1 min-w-0 text-slate-700", `${cat.label} (weight ${cat.weight})`));
+        const bar = el("progress", "w-24 h-1.5 shrink-0");
+        bar.max = 100;
+        bar.value = cat.score == null ? 0 : cat.score;
+        bar.setAttribute("aria-label", `${cat.label} score`);
+        summary.appendChild(bar);
+        summary.appendChild(el("span", "w-10 text-right font-mono text-slate-800 shrink-0", cat.score == null ? "n/a" : `${cat.score}%`));
+        details.appendChild(summary);
+        cat.checks.forEach((c) => {
+          const row = el("div", `pl-3 py-0.5 ${c.status === "pass" ? "text-slate-500" : "text-amber-700"}`);
+          row.textContent = `${c.status === "pass" ? "Pass" : "Improve"}: ${c.detail} ${c.fix}`;
+          details.appendChild(row);
+        });
+        grid.appendChild(details);
+      });
+      panel.appendChild(grid);
+
+      if (report.top_improvements.length) {
+        panel.appendChild(el("div", "text-xs font-semibold text-slate-800 mt-3", "Top improvements"));
+        const list = el("ol", "list-decimal pl-5 text-xs text-slate-700 flex flex-col gap-1 mt-1");
+        report.top_improvements.forEach((item) => {
+          const li = el("li", "", `${item.category}: ${item.detail} ${item.advice || item.fix} (+${item.points} points)`);
+          list.appendChild(li);
+        });
+        panel.appendChild(list);
+      }
+      panel.classList.remove("hidden");
+    }
+
     function renderBulletReview() {
       const panel = document.getElementById("bulletReviewPanel");
       if (!panel) return;
@@ -2275,6 +2375,7 @@
     function renderFitReport() {
       renderFitHeaderCards();
       renderKeywordCoverage();
+      renderContentScore();
       renderBulletReview();
       renderRubricPanel();
       const fit = appState.fitReport;
@@ -2923,36 +3024,23 @@
     let recTimerInterval = null;
 
     // ---- Live delivery meter (Phase 28). All analysis runs in this page; no audio is sent anywhere. ----
-    const live = { ctx: null, analyser: null, raf: 0, tracker: null, levels: [], buf: null };
+    // Fed from the same audio tap as transcription, so every sample is measured even when the
+    // page is in the background (animation-frame sampling skipped most of the audio there).
+    const live = { tracker: null, levels: [] };
     const LEVEL_HISTORY = 250;
 
-    function startLiveMeter(stream) {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx || !window.LiveAudio) return;  // the recording still works without the meter
-      live.ctx = new Ctx();
-      const source = live.ctx.createMediaStreamSource(stream);
-      live.analyser = live.ctx.createAnalyser();
-      live.analyser.fftSize = 2048;
-      source.connect(live.analyser);
-      live.buf = new Float32Array(live.analyser.fftSize);
-      live.tracker = new LiveAudio.DeliveryTracker(live.ctx.sampleRate);
+    function startLiveMeter(sampleRate) {
+      live.tracker = new LiveAudio.DeliveryTracker(sampleRate);
       live.levels = [];
       document.getElementById("deliverySummary").classList.add("hidden");
-      let last = performance.now();
-      const tick = () => {
-        live.analyser.getFloatTimeDomainData(live.buf);
-        const now = performance.now();
-        // The analyser window (2048 samples) is longer than a frame interval: feed only the newest samples.
-        const fresh = Math.min(live.buf.length, Math.max(256, Math.round(((now - last) / 1000) * live.ctx.sampleRate)));
-        last = now;
-        const frame = live.buf.subarray(live.buf.length - fresh);
-        const m = live.tracker.push(frame);
-        live.levels.push(m.level);
-        if (live.levels.length > LEVEL_HISTORY) live.levels.shift();
-        drawLiveWaveform(m);
-        live.raf = requestAnimationFrame(tick);
-      };
-      live.raf = requestAnimationFrame(tick);
+    }
+
+    function feedLiveMeter(samples) {
+      if (!live.tracker || !samples.length) return;
+      const m = live.tracker.push(samples);
+      live.levels.push(m.level);
+      if (live.levels.length > LEVEL_HISTORY) live.levels.shift();
+      drawLiveWaveform(m);
     }
 
     function drawLiveWaveform(m) {
@@ -2978,13 +3066,11 @@
     }
 
     function stopLiveMeter() {
-      if (!live.ctx) return;
-      cancelAnimationFrame(live.raf);
-      const summary = live.tracker ? live.tracker.summary() : null;
-      live.ctx.close().catch(() => {});
-      live.ctx = null;
+      if (!live.tracker) return;
+      const summary = live.tracker.summary();
+      live.tracker = null;
       document.getElementById("liveAudioReadout").textContent = "Recording stopped.";
-      if (summary) renderDeliverySummary(summary);
+      renderDeliverySummary(summary);
     }
 
     // Numbers only: this measures how the answer was delivered, not how the speaker felt.
@@ -3010,77 +3096,168 @@
       box.classList.remove("hidden");
     }
 
+    // ---- Voice capture and near-live transcription. Audio leaves the computer only with consent. ----
+    let voiceTake = null;
+
+    function saveVoiceConsent() {
+      if (document.getElementById("voiceConsent").checked) localStorage.setItem("interviewiq_voice_consent", "1");
+      else localStorage.removeItem("interviewiq_voice_consent");
+    }
+
     async function toggleRecording() {
-      if (!appState.isRecording) {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          appState.mediaRecorder = new MediaRecorder(stream);
-          appState.audioChunks = [];
-
-          appState.mediaRecorder.ondataavailable = e => appState.audioChunks.push(e.data);
-          appState.mediaRecorder.onstop = processAudioRecording;
-
-          appState.mediaRecorder.start();
-          appState.isRecording = true;
-          recordingStartTime = Date.now();
-          startLiveMeter(stream);
-
-          document.getElementById("recordBtnText").textContent = "Stop Recording & Transcribe";
-          document.getElementById("recordBtn").classList.replace("bg-rose-600", "bg-amber-600");
-
-          recTimerInterval = setInterval(() => {
-            const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
-            const m = Math.floor(elapsed / 60);
-            const s = elapsed % 60;
-            document.getElementById("recordTimer").textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-          }, 1000);
-
-          showToast("Microphone recording active", "info");
-        } catch (e) {
-          showToast("Microphone error: " + e.message, "danger");
-        }
-      } else {
-        appState.mediaRecorder.stop();
-        appState.isRecording = false;
-        clearInterval(recTimerInterval);
-        stopLiveMeter();
-        document.getElementById("recordBtnText").textContent = "Start Microphone Recording";
-        document.getElementById("recordBtn").classList.replace("bg-amber-600", "bg-rose-600");
+      const button = document.getElementById("recordBtn");
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        if (!appState.isRecording) await startRecording();
+        else await stopRecording();
+      } finally {
+        button.disabled = false;
       }
     }
 
-    async function processAudioRecording() {
-      const audioBlob = new Blob(appState.audioChunks, { type: "audio/webm" });
-      const reader = new FileReader();
-      reader.readAsDataURL(audioBlob);
-      reader.onloadend = async () => {
-        const base64Data = reader.result.split(",")[1];
-        showLoading("DirectML Speech Inference & STAR Extraction...");
+    async function startRecording() {
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const take = {
+          stream, parts: [], queue: Promise.resolve(), problem: "", sent: 0, unclear: 0, startedAt: Date.now(),
+          transcribe: document.getElementById("voiceConsent").checked,
+          chunker: new VoiceCapture.Chunker(),
+          ctx: new (window.AudioContext || window.webkitAudioContext)(),
+        };
+        await take.ctx.audioWorklet.addModule("assets/pcm-worklet.js");
+        await take.ctx.resume();
+        take.node = new AudioWorkletNode(take.ctx, "pcm-tap");
+        startLiveMeter(take.ctx.sampleRate);
+        take.flushed = new Promise(resolve => {
+          take.node.port.onmessage = (e) => {
+            feedLiveMeter(e.data.samples);  // measured on this computer
+            if (take.transcribe) {
+              const samples = VoiceCapture.downsample(e.data.samples, take.ctx.sampleRate, VoiceCapture.RATE);
+              take.chunker.push(samples).forEach(chunk => queueChunk(take, chunk));
+            }
+            if (e.data.last) resolve();
+          };
+        });
+        take.ctx.createMediaStreamSource(stream).connect(take.node);
+        take.node.connect(take.ctx.destination);  // the tap outputs silence; this keeps it running
+        voiceTake = take;
+        appState.isRecording = true;
+        document.getElementById("voiceMetrics").classList.add("hidden");
+        document.getElementById("voiceTranscriptBox").classList.toggle("hidden", !take.transcribe);
+        showTranscript("Listening...");
+        recordingStartTime = take.startedAt;
 
+        document.getElementById("recordBtnText").textContent = "Stop Recording";
+        document.getElementById("recordBtn").classList.replace("bg-rose-600", "bg-amber-600");
+        recTimerInterval = setInterval(() => {
+          const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+          const m = Math.floor(elapsed / 60);
+          const s = elapsed % 60;
+          document.getElementById("recordTimer").textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+        }, 1000);
+        showToast("Microphone recording active", "info");
+      } catch (e) {
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        showToast("Microphone error: " + e.message, "danger");
+      }
+    }
+
+    async function stopRecording() {
+      const take = voiceTake;
+      appState.isRecording = false;
+      clearInterval(recTimerInterval);
+      take.stoppedAt = Date.now();
+      document.getElementById("recordBtn").classList.replace("bg-amber-600", "bg-rose-600");
+      document.getElementById("recordBtnText").textContent = "Finishing...";
+      try {
+        take.node.port.postMessage("flush");
+        await Promise.race([take.flushed, new Promise(resolve => setTimeout(resolve, 1000))]);
+        stopLiveMeter();
+        take.stream.getTracks().forEach(t => t.stop());  // releases the microphone
+        take.ctx.close().catch(() => {});
+        const rest = take.chunker.flush();
+        if (rest) queueChunk(take, rest);
+        await processAudioRecording(take);
+      } finally {
+        document.getElementById("recordBtnText").textContent = "Start Microphone Recording";
+      }
+    }
+
+    function bytesToBase64(bytes) {
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(binary);
+    }
+
+    function showTranscript(message) {
+      document.getElementById("voiceTranscript").textContent = message;
+    }
+
+    // Chunks are sent one after another so the text stays in the order it was spoken.
+    function queueChunk(take, samples) {
+      const index = take.sent++;
+      const audio = bytesToBase64(VoiceCapture.encodeWav(samples, VoiceCapture.RATE));
+      take.queue = take.queue.then(async () => {
+        if (!document.getElementById("voiceConsent").checked) return;  // consent withdrawn: send nothing more
         try {
           const res = await apiFetch(`${API_BASE}/api/voice/transcribe`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ audio_base64: base64Data }),
+            body: JSON.stringify({ audio_base64: audio, consent: true, chunk: index }),
           }).then(readJson);
-
-          hideLoading();
-          document.getElementById("voiceMetrics").classList.remove("hidden");
-          document.getElementById("voiceTranscriptBox").classList.remove("hidden");
-
-          document.getElementById("voiceWPM").textContent = res.wpm || "--";
-          document.getElementById("voiceFillers").textContent = res.filler_count || "0";
-          document.getElementById("voiceFillersList").textContent = (res.fillers_detected || []).join(", ") || "None detected";
-          document.getElementById("voiceSTAR").textContent = `${res.star_alignment?.score_out_of_4 || 0} / 4`;
-          document.getElementById("voiceWordCount").textContent = `${res.word_count || 0} words`;
-          document.getElementById("voiceDuration").textContent = `${res.duration_seconds || 0}s duration`;
-          document.getElementById("voiceTranscript").textContent = res.transcript || "(No speech detected)";
-          showToast("Speech Analytics Extracted", "success");
+          if (res.transcript) {
+            take.parts.push(res.transcript);
+            showTranscript(take.parts.join(" "));
+          } else if (res.no_speech) {
+            take.unclear += 1;  // there was sound, but no words were recognised: say so at the end
+          } else if (!res.success) {
+            take.problem = res.error || "Transcription failed.";
+          }
         } catch (e) {
-          hideLoading();
-          showToast("Speech transcription error: " + e.message, "danger");
+          take.problem = e.message;
         }
-      };
+      });
+    }
+
+    async function processAudioRecording(take) {
+      document.getElementById("voiceTranscriptBox").classList.remove("hidden");
+      if (!take.transcribe) {
+        showTranscript("Transcription is off, so your audio was not sent anywhere. The delivery measurements above were made on this computer.");
+        return;
+      }
+      await take.queue;
+      const transcript = take.parts.join(" ").trim();
+      if (!transcript) {
+        showTranscript(take.problem || "(No speech was transcribed)");
+        if (take.problem) showToast("Speech transcription error: " + take.problem, "danger");
+        return;
+      }
+      const notes = [];
+      if (take.problem) notes.push(`Part of the recording could not be transcribed: ${take.problem}`);
+      if (take.unclear) notes.push(`${take.unclear} part(s) could not be made out and are missing from this text.`);
+      showTranscript([transcript, ...notes].join("\n\n"));
+
+      try {
+        const res = await apiFetch(`${API_BASE}/api/voice/analyze`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ transcript, duration_seconds: (take.stoppedAt - take.startedAt) / 1000 }),
+        }).then(readJson);
+        document.getElementById("voiceMetrics").classList.remove("hidden");
+        document.getElementById("voiceWPM").textContent = res.wpm || "--";
+        document.getElementById("voiceFillers").textContent = res.filler_count || "0";
+        document.getElementById("voiceFillersList").textContent = (res.fillers_detected || []).join(", ") || "None detected";
+        document.getElementById("voiceSTAR").textContent = `${res.star_alignment?.score_out_of_4 || 0} / 4`;
+        document.getElementById("voiceWordCount").textContent = `${res.word_count || 0} words`;
+        document.getElementById("voiceDuration").textContent = `${res.duration_seconds || 0}s duration`;
+        showToast("Speech analytics ready", "success");
+      } catch (e) {
+        showToast("Speech analytics error: " + e.message, "danger");
+      }
     }
 
     // Command Palette Implementation (Cmd+K / Ctrl+K)
@@ -3539,6 +3716,7 @@
       loadRetentionStatus();
       loadWebhookStatus();
       document.getElementById("consentInput").checked = !!localStorage.getItem("interviewiq_gemini_consent");
+      document.getElementById("voiceConsent").checked = !!localStorage.getItem("interviewiq_voice_consent");
       document.getElementById("modalApiKeyInput").value = appState.apiKey;
       const stored = !!localStorage.getItem("interviewiq_api_key");
       document.getElementById("rememberKeyInput").checked = stored;

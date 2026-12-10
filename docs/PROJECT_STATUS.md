@@ -1,7 +1,7 @@
 # 🚀 Project Status & Knowledge Transfer — InterviewIQ
 
-**Last Updated**: 2026-12-09
-**Branch / Commit**: `feat/e2e-high-fixes` code @ `624438f`, then this docs commit (not pushed; the branch is 23 commits ahead of `origin/feat/e2e-high-fixes`; `main` @ `96b7da7`)
+**Last Updated**: 2026-12-10
+**Branch / Commit**: `feat/e2e-high-fixes`: pushed up to `dd1bc37`; the 2026-12-10 work is committed locally on top, not pushed. No pull request yet; `main` @ `96b7da7`
 **Rollback Checkpoints**: `ckpt/pre-parser-rebuild` → `e52076c` (before the completion pass); `ckpt/pre-sop-cleanup` → `d69e3bb` (before the 2026-12-06 cleanup)
 **Environment**: Development (Windows 11). A packaged build exists: `python scripts/build_sidecar.py` then `wails build`.
 
@@ -18,23 +18,30 @@
   - `utils/export_bundle.py`, `utils/webhook.py`, `utils/rubric_packs.py` with `data/rubrics/*.json`.
   - `frontend/dist/assets/live-audio.js`: live level, pitch and pause measurements (pure functions, tested in Node).
   - `frontend/vanilla/`: stylesheet build, and `audit-html-sinks.cjs` (checks every HTML sink).
+- **Added 2026-12-10**:
+  - `utils/content_score.py`, `agents/content_coach.py`: weighted content score with the top three improvements; optional guarded Gemini advice.
+  - `utils/recruiter_checks.py`: nine personal-detail flags, never scored. `utils/parse_readability.py` also flags a flattened skills grid.
+  - `frontend/dist/assets/voice-capture.js`, `pcm-worklet.js`: 16 kHz WAV capture, chunks cut at pauses, near-live transcript. `POST /api/voice/analyze`.
+  - `docs/ATS_REVERSE_ENGINEERING_REPORT.md`; adoption table in `docs/ATS_RESEARCH_AND_NEXT_PHASE.md` section 8.
 - **Skills used**: `/sop`, `/testing`, `/project-kt`.
 
 ## 2. Verified Test Baselines (The Iron Law Proof)
-Measured on 2026-12-09 on the final code:
-- **Python**: `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"` → `Ran 368 tests in 24.150s`, `OK` (exit 0). Includes 15 Hypothesis property tests (skipped if `hypothesis` is absent).
+Python and Go re-measured on 2026-12-10 (406 tests OK, 38 more than before; `go test ./...` ok). The other lines are from 2026-12-09.
+- **Python**: `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"` → `Ran 406 tests`, `OK` (exit 0). Includes 15 Hypothesis property tests (skipped if `hypothesis` is absent).
 - **Go**: `go vet ./...` clean, `gofmt -l .` empty, `go test ./... -count=1`: `ok interviewiq`, `ok interviewiq/internal/sidecar` (18 passing tests).
 - **Static checks**: pyflakes clean (apart from deliberate `_isolation` imports), `bandit -ll` clean, `pip-audit` on `requirements.lock` clean, HTML sink audit clean (25 sinks), stylesheet rebuild produces no diff, `node --check` passes on the inline script and `live-audio.js`.
 - **Parser corpus** (`docs/PARSER_EVAL.md`, 12 synthetic layouts): files passing every check went from 1 to 7 of 12; two-column Skills section 0% → 100%; word recall on LaTeX-style PDFs 20% → 98–100%; letter-spaced headings found; scans read with OCR.
 - **Packaged build**: `sidecar.exe` alone and the full package launched from a neutral folder were run and exercised (UI, token auth, PDF parse, synonyms, rubric packs, bullet review, PDF export, data location).
 - **Browser**: instant demo, full pipeline, 30-question exam (keyboard answering, Ctrl+K, Esc), scoring, curriculum ticks surviving a full reload, fit and dossier PDF and zip downloads, drag-and-drop of a PDF and a DOCX, 375 px mobile drawer, 1024 px layout.
-- **Not run**: live Gemini calls (no key; every run used the offline path), CI on GitHub (never pushed), the packaged app's microphone permission prompt.
+- **Voice, 2026-12-10**: in the browser with a synthetic speech clip as the microphone, consent off sent nothing; consent on showed the first sentence while still recording, and Google heard one word wrong ("built" as "bought"). A real microphone was not used.
+- **Not run**: live Gemini calls (no key; every run used the offline path), CI on GitHub (no pull request or push to `main` yet), the packaged app's microphone permission prompt.
 
 ## 3. Active Invariants (DO NOT BREAK)
 - Composite = 0.45 × Fit + 0.55 × Test; Technical Match = (Matched / Total Mandatory) × 100. Unchanged. See open decision 4 below: the UI and the feedback agent use different "Fit" inputs.
 - Gemini pacer ≤ 12 RPM; two-tier SHA-256 cache.
 - `/health` stays unauthenticated; every other `/api/*` route requires the bearer token when one is set.
-- `/api/auth/validate-key` requires `consent: true`. Without a key nothing leaves the computer.
+- `/api/auth/validate-key` and `/api/voice/transcribe` require `consent: true`. Without a key, and with transcription off, resume and audio stay on the computer unless the user sends them (webhook).
+- A failed transcription returns no transcript and no metrics. Never substitute placeholder text.
 - Nothing is deleted automatically until the user has saved a retention period. Deleting everything needs the typed confirmation `DELETE ALL`.
 - Every HTML sink escapes its data; `node frontend/vanilla/audit-html-sinks.cjs` must stay clean. Rebuild the stylesheet after changing classes (`cd frontend/vanilla && npm run build`); a test fails on a stale one.
 - The vanilla UI is canonical. The React scaffold builds to `frontend/build-react`, never `frontend/dist`.
@@ -43,19 +50,19 @@ Measured on 2026-12-09 on the final code:
 - Do not touch `data/` or `.env`. Commit only when asked.
 
 ## 4. Current Work in Progress & Blockers
-- **In progress**: nothing. The nine-stage completion pass is finished and committed. The working tree is clean.
+- **In progress**: nothing. The 2026-12-10 work (near-live transcription, content score, recruiter checks) is complete and committed locally.
 - **Needs your decision or action**:
   1. **Old saved sessions** (`data/interviewiq.db`, about 1,600 sessions, many from test runs): not purged. Settings now offers a retention period and "delete all"; I did not delete anything. A backup first is advisable.
   2. **Privacy notice wording** (Settings) is a draft; it needs your approval.
   3. **Rubric packs** are drafts; each needs review by a practitioner (finance, clinical research, law).
   4. **Which "Fit" feeds the composite.** The Diagnostics card computes 0.45 × technical match + 0.55 × test; the feedback agent uses `placement_readiness_score` (offline: 40 + 0.45 × match). They can differ by a few points (observed 40% vs 43%). Pick one and the other follows.
-  5. **Push** the branch, and watch the first CI run (never run on GitHub).
+  5. **Push** the 2026-12-10 commit, then open the pull request; CI runs only on a pull request or `main`.
   6. **Release**: a code-signing certificate and an installer are not done. The packaged sidecar is 330 MB.
-- **Known limits**: no near-live transcription; the Gemini path is untested here; OCR can misread text; the corpus is synthetic.
+- **Known limits**: transcription uses Google's free web speech endpoint (no service guarantee), which returns one utterance per request and can miss a sentence (chunks are cut at pauses and the UI says when a part is missing); the Gemini path is untested here; OCR can misread text; the corpus is synthetic.
 
 ## 5. Next Immediate Actionable Tasks
 1. [ ] Decide the five items above, starting with the old-session purge (needs a backup and your explicit yes).
-2. [ ] Push the branch and fix whatever the first GitHub CI run finds.
+2. [ ] Push, open the pull request and fix whatever the first CI run finds.
 3. [ ] Put 20–30 anonymised real resumes in a git-ignored folder with a `truth.json` and run `python scripts/eval_parser.py --dir <folder>` to measure real-world parsing.
 4. [ ] Test with a real Gemini key: onboarding, rewrites (guard rejection rate), key validation with consent.
 5. [ ] Test the packaged app's microphone prompt and the Wails window on a clean machine (no Python, no project folder).
@@ -63,7 +70,7 @@ Measured on 2026-12-09 on the final code:
 7. [ ] Practitioner review of the three rubric packs.
 
 **Where to resume**
-1. Run the Python suite (Section 2). Expect `Ran 368 tests` and `OK`.
+1. Run the Python suite (Section 2). Expect `Ran 406 tests` and `OK`.
 2. `launch.bat` for the browser app, or `python scripts/build_sidecar.py` then `wails build` for the desktop app.
 3. Start with Section 4, item 1.
 
@@ -107,7 +114,7 @@ Measured on 2026-12-09 on the final code:
 | **Phase 26** | University LMS Integration (LTI 1.3) | 🗄️ Dropped (2026-12-04) | Not pursued: InterviewIQ is an unofficial student-built application |
 | **Phase 26 (new)** | Input Trust & ATS Analysis (Phases A–E) | ✅ Completed (2026-12-09) | A: layout-aware PDF parser, OCR, DOCX text boxes (`utils/pdf_text.py`). B: term-level keyword matching. C: bullet review with evidence guard. D: labelled parser corpus, properties. E: delete, retention, consent |
 | **Phase 27** | Desktop Architecture (Go + Wails + Python DirectML sidecar) | ✅ Built and run (2026-12-09) | Window served through a sidecar reverse proxy; packaged sidecar (PyInstaller, 330 MB); data in `%LOCALAPPDATA%\InterviewIQ`. Not signed; no installer |
-| **Phase 28** | Live voice delivery metrics | ✅ Local metrics done | Level waveform, pitch, pauses, delivery summary. No WebRTC, no emotion claims, no near-live transcription |
+| **Phase 28** | Live voice delivery metrics | ✅ Local metrics done | Level waveform, pitch, pauses, delivery summary; near-live transcription with consent (2026-12-10). No WebRTC, no emotion claims |
 | **Phase 29** | Recruiter dispatch | 🔁 Replaced | Standard export bundle (JSON + PDF zip) and an optional, signed, user-triggered webhook. No Greenhouse, Lever or Workday connector |
 | **Phase 30** | Go + Wails + Python Migration | ✅ Completed | Desktop migration; legacy cleanup; `launch.bat` |
 | **Phase 31** | White Corporate UI/UX & Automations | ✅ Completed | Sidebar and header chrome, role presets, dynamic weighting, ICS and email briefing, question search |
