@@ -38,7 +38,7 @@ InterviewIQ is a placement-preparation platform for MBA Digital Transformation c
 - `POST /api/auth/validate-key` — live key probe
 - `POST /api/pipeline/onboard`, `/fit-analysis`, `/question-bank`, `/online-test`, `/score-test`, `/feedback`, `/curriculum`
 - `POST /api/curriculum/toggle-task`
-- `POST /api/voice/transcribe`, `POST /api/semantic/similarity`
+- `POST /api/voice/transcribe` (WAV, needs `consent: true`), `POST /api/voice/analyze`, `POST /api/analysis/content-score`, `POST /api/semantic/similarity`
 - `POST /api/export/pdf`
 - `POST /api/parse/document` — PDF / DOCX / plain text to extracted text (base64 Data URL or multipart)
 - `GET /api/sessions`, `GET /api/sessions/{session_id}`

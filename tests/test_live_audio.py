@@ -113,7 +113,7 @@ class UiWiringTests(unittest.TestCase):
         self.assertIn('id="deliverySummary"', self.html)
 
     def test_delivery_summary_makes_no_emotion_claims(self):
-        body = self.html.split("function renderDeliverySummary(", 1)[1].split("async function processAudioRecording", 1)[0]
+        body = self.html.split("function renderDeliverySummary(", 1)[1].split("// ---- Voice capture and near-live transcription", 1)[0]
         for word in ("confident", "nervous", "emotion", "sentiment", "anxious", "enthusias"):
             self.assertNotIn(word, body.lower())
         self.assertNotIn("innerHTML", body)

@@ -319,12 +319,24 @@ class TestFunctionalMatrix(unittest.TestCase):
         status, data = self._call("POST", "/api/voice/transcribe", {"audio_base64": ""})
         self.assertEqual(status, 400)
 
-        # Corrupted / Mock base64 -> graceful recovery
+        # Audio is only sent for transcription with explicit consent
         fake_b64 = base64.b64encode(b"RIFFmockwavheaderdata").decode()
         status, data = self._call("POST", "/api/voice/transcribe", {"audio_base64": fake_b64})
+        self.assertEqual(status, 400)
+
+        # Corrupted audio -> an honest failure: no transcript and no metrics for words never said
+        status, data = self._call("POST", "/api/voice/transcribe", {"audio_base64": fake_b64, "consent": True})
         self.assertEqual(status, 200)
-        self.assertIn("transcript", data)
-        self.assertIn("wpm", data)
+        self.assertFalse(data["success"])
+        self.assertEqual(data["transcript"], "")
+        self.assertNotIn("wpm", data)
+
+        # Metrics for a transcript assembled from chunks
+        status, data = self._call("POST", "/api/voice/analyze",
+                                  {"transcript": "um I built the pipeline", "duration_seconds": 3})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["word_count"], 5)
+        self.assertEqual(data["filler_count"], 1)
 
     # -------------------------------------------------------------------------
     # F10: Semantic Similarity Embeddings

@@ -1693,3 +1693,14 @@ Executed the complete user-mandated Multi-Agent Orchestration Framework:
 - **Stage 8, desktop.** Found that the vanilla UI could not work inside the Wails window (page origin `http://wails.localhost`, sidecar on a random port with an unknown token). Fixed with a reverse proxy through the sidecar. Packaged sidecar with PyInstaller (330 MB), user data folder, and verified both the packaged sidecar and the full package. Also stopped every launch from writing an empty session.
 - **Stage 9, verification.** Browser run of the flows never tested before (exam, curriculum persistence, PDF and zip export, shortcuts, dropzone). Final numbers are in `docs/PROJECT_STATUS.md` §2: 368 Python tests OK, 18 Go tests OK, static checks clean.
 - **Not done / open:** old-session purge (needs your yes), privacy wording and rubric pack review, composite "Fit" input mismatch, GitHub CI first run, signing and installer, real-resume evaluation, live Gemini test.
+
+## 2026-12-10 — Voice transcription and the remaining reverse-engineering features
+
+- **Request:** finish what was listed as not included, and check the features recommended after the reverse-engineering study.
+- **Bug found:** the voice simulator never transcribed. The page sent webm, the server reads WAV, and on failure it returned the sentence "Candidate response recorded successfully via DirectML Audio Engine." and scored it. Reproduced, removed, covered by tests. The microphone was also never released after recording.
+- **Voice:** 16 kHz WAV capture in the page, chunks cut at pauses, text shown while speaking; opt-in consent enforced by the server; delivery meter now reads every sample (it had measured 0.3 s of a 6 s recording in a background page).
+- **Added:** content score (eight weighted categories), nine recruiter checks, flattened skills-table check, optional guarded Gemini advice, the study report in `docs/`.
+- **Fixed:** the name check read an `EXPERIENCE` heading as a merged name and skipped `Name | email` header lines.
+- **Recogniser limit found:** Google answers one utterance per request; two sentences with a pause came back as one or as nothing. Chunks now end at every sentence-length pause, and an unrecognised part is reported.
+- **Verification:** 406 Python tests OK, Go tests OK; browser run of voice (synthetic clip), parse check, content score, 375 px.
+- **Open:** push and pull request; old-session purge; wording and rubric review; "Fit" input; Gemini key test; real resumes; installer (NSIS not installed) and code signing; real microphone in the packaged app.

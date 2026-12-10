@@ -42,6 +42,8 @@ def main() -> int:
         "--add-data", f"{os.path.join(ROOT, 'data', 'rubrics')}{SEP}data/rubrics",
         "--collect-data", "pdfminer", "--collect-all", "pypdfium2", "--collect-data", "reportlab",
         "--collect-data", "docx", "--collect-data", "pdfplumber",
+        # speech_recognition ships its FLAC encoder as a data file; transcription fails without it.
+        "--collect-data", "speech_recognition",
         "--hidden-import", "uvicorn.logging", "--hidden-import", "uvicorn.loops.auto",
         "--hidden-import", "uvicorn.protocols.http.auto", "--hidden-import", "uvicorn.lifespan.on",
         "--exclude-module", "streamlit", "--exclude-module", "tkinter", "--exclude-module", "matplotlib",

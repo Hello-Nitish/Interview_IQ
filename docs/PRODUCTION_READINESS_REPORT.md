@@ -28,7 +28,8 @@ Evidence sources: `docs/KT_DOCUMENT.md`, `docs/PROJECT_STATUS.md`, `docs/PROJECT
 | S8 secret scan | In CI (gitleaks); never run on GitHub | `ci.yml` |
 | S10 audit log | Closed | `data/audit.log`, metadata only |
 | Phases A to E | Done | Parser rebuilt; keyword terms; bullet review; corpus and properties; data handling |
-| Phase 28 | Local metrics done | No WebRTC, no emotion claims, no near-live transcription |
+| Phase 28 | Done, 2026-12-10 | Near-live transcription with consent; no WebRTC, no emotion claims. A voice bug found and fixed: the server returned a made-up transcript for browser audio |
+| Reverse-engineering findings | Adopted, 2026-12-10 | Content score, recruiter checks, skills-table check; `ATS_RESEARCH_AND_NEXT_PHASE.md` section 8 |
 | Phase 29 / LoRA | Replaced | Export bundle and webhook; draft rubric packs |
 
 **Still open:** old-session purge (your yes and a backup); privacy wording; practitioner review of the rubric packs; which "Fit" feeds the composite (UI 40% vs feedback 43% in one run); first GitHub CI run; live Gemini test; real-resume evaluation; microphone prompt and a clean-machine test of the packaged app; code signing and installer.

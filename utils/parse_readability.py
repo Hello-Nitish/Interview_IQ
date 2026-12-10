@@ -9,7 +9,9 @@ docs/ATS_RESEARCH_AND_NEXT_PHASE.md):
     score = max(0, 100 - 15 * critical - 5 * warning - 1 * info)
 
 Checks answer one question: does the text a parser extracts match what a person sees?
-Recruiter-style quality checks (wording, impact, length) belong to the content score, not here.
+Recruiter-style quality checks (wording, impact, length) belong to the content score
+(utils/content_score.py), not here. Personal-detail flags (utils/recruiter_checks.py) are returned
+alongside and never change this score.
 
 Known limits (stated, not hidden):
 - No OCR. A scanned PDF is reported as "no text layer", not read.
@@ -26,6 +28,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from utils.document_parser import DocumentParser
 from utils.heuristic_extractors import EMAIL_PATTERN, PHONE_PATTERN, SECTION_HEADINGS
+from utils.keyword_coverage import _terms_in_requirement, _vocabulary, load_synonym_map
+from utils.recruiter_checks import recruiter_flags
 
 SEVERITY_PENALTY = {"critical": 15, "warning": 5, "info": 1}
 BAND_CLEAN = 90
@@ -97,15 +101,19 @@ def _detect_sections(lines: List[str]) -> Dict[str, List[str]]:
 
 def _find_name(lines: List[str]) -> Tuple[Optional[str], Optional[str]]:
     """Returns (name, problem) where problem is 'merged', 'not_found' or None."""
+    # 'PriyaSharma' on the first line: the space between first and last name was lost.
+    first = lines[0].strip() if lines else ""
+    if len(first) >= 9 and re.fullmatch(r"(?:[A-Z][a-z]+){2,}", first):
+        return None, "merged"
     for line in lines[:6]:
-        stripped = line.strip()
+        stripped = line.split("|", 1)[0].strip()  # 'Name | email | phone' headers
         if not stripped:
             continue
-        if re.fullmatch(r"[A-Za-z]{9,}", stripped) and stripped.isupper():
-            return None, "merged"
         words = {w.lower() for w in re.split(r"\s+", stripped)}
         if words & NAME_STOP or _heading_key(stripped):
-            continue
+            continue  # a heading such as EXPERIENCE is not a merged name
+        if re.fullmatch(r"[A-Za-z]{9,}", stripped) and stripped.isupper():
+            return None, "merged"
         if NAME_LINE.fullmatch(stripped) or NAME_LINE_CAPS.fullmatch(stripped):
             return stripped, None
     return None, "not_found"
@@ -246,6 +254,34 @@ def _pdf_top_bottom_text(file_bytes: bytes) -> Tuple[str, str]:
         return "", ""
 
 
+def _has_flattened_skill_table(file_bytes: bytes) -> bool:
+    """
+    A ruled grid with one skill per cell. A parser reading in file order gets each row as one
+    run of words with nothing between the skills. A "Category | a, b, c" table keeps its commas
+    and is not flagged.
+    """
+    try:
+        import pdfplumber
+        mapping = load_synonym_map()
+        vocab = _vocabulary(mapping)
+        with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
+            for page in pdf.pages:
+                for table in page.find_tables():
+                    grid_rows = skill_cells = 0
+                    for row in table.extract() or []:
+                        cells = [c.strip() for c in row if c and c.strip()]
+                        if len(cells) < 2 or any(len(c.split()) > 4 or re.search(r"[,;|\u2022\u00b7]", c)
+                                                 for c in cells):
+                            continue
+                        grid_rows += 1
+                        skill_cells += sum(1 for c in cells if _terms_in_requirement(c, vocab, mapping))
+                    if grid_rows >= 2 and skill_cells >= 3:
+                        return True
+    except Exception:
+        return False
+    return False
+
+
 # ---------- DOCX inspection (python-docx) ----------
 
 def _docx_inspection(file_bytes: bytes) -> Dict[str, Any]:
@@ -321,6 +357,12 @@ def analyze_parse_readability(file_bytes: bytes, filename: str = "resume.pdf",
                 "The PDF has little or no selectable text, so it is probably a scan or an image.",
                 "Export the resume from your editor as a text PDF (not a photo or scan), then upload again.",
                 text[:80]))
+        if _has_flattened_skill_table(file_bytes):
+            findings.append(_finding(
+                "skills_table_flattened", "critical", "Skills table flattened",
+                "Skills sit in a grid of table cells. InterviewIQ reads the cells separately, but many applicant "
+                "tracking systems run each row together, so the skills merge into one string.",
+                "Write skills as comma-separated lines under a Skills heading.", ""))
         if layout.get("column_order") == "interleaved":
             findings.append(_finding(
                 "column_order", "critical", "Reading order scrambled by columns",
@@ -454,6 +496,7 @@ def analyze_parse_readability(file_bytes: bytes, filename: str = "resume.pdf",
         "band": band,
         "counts": counts,
         "findings": findings,
+        "recruiter": recruiter_flags(text, file_bytes, ext),  # shown separately; never scored
         "extracted": {
             "text": text,
             "name": name,

@@ -27,6 +27,7 @@ logger = logging.getLogger("InterviewIQ.Sidecar")
 
 # Starlette / FastAPI imports
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
@@ -50,6 +51,8 @@ from utils.database import DatabaseManager
 from utils.pdf_exporter import PDFDossierExporter
 from utils.document_parser import DocumentParser
 from utils.parse_readability import analyze_parse_readability
+from utils.content_score import score_content
+from agents.content_coach import ContentCoachAgent, add_advice
 from utils.audit_log import audit
 from utils.bullet_review import review_bullets
 from utils import data_retention, export_bundle, rubric_packs, webhook
@@ -383,12 +386,43 @@ async def transcribe_voice(request: Request) -> JSONResponse:
     except RequestBodyError as e:
         return e.response
     audio_b64 = body.get("audio_base64", "")
-    if not audio_b64:
+    if not audio_b64 or not isinstance(audio_b64, str):
         return JSONResponse({"error": "audio_base64 is required"}, status_code=400)
+    # Transcription sends the audio to Google, so it needs the person's explicit agreement.
+    if body.get("consent") is not True:
+        return JSONResponse({"error": "Consent is required before audio is sent to Google for "
+                                      "transcription."}, status_code=400)
 
+    if body.get("chunk") in (None, 0):  # once per recording, not once per chunk
+        audit("voice_transcription_consent", client=request.client.host if request.client else "")
     speech_eng = get_speech_engine()
-    res = speech_eng.transcribe_base64(audio_b64)
+    res = await run_in_threadpool(speech_eng.transcribe_base64, audio_b64)
     return JSONResponse(res)
+
+
+async def analyze_voice_text(request: Request) -> JSONResponse:
+    """Delivery metrics for a transcript assembled from chunks. Text only; nothing leaves this computer."""
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
+    transcript = body.get("transcript")
+    if not isinstance(transcript, str) or not transcript.strip():
+        return JSONResponse({"error": "transcript is required"}, status_code=400)
+    if len(transcript) > MAX_COVERAGE_CHARS:
+        return JSONResponse({"error": "transcript is too long"}, status_code=413)
+    try:
+        duration = float(body.get("duration_seconds", 0))
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "duration_seconds must be a number"}, status_code=400)
+    if not 0 <= duration <= 3600:
+        return JSONResponse({"error": "duration_seconds must be between 0 and 3600"}, status_code=400)
+
+    return JSONResponse(get_speech_engine().analyze_text_speech_metrics(transcript, duration))
 
 
 async def semantic_similarity(request: Request) -> JSONResponse:
@@ -623,6 +657,33 @@ async def bullet_review(request: Request) -> JSONResponse:
     return JSONResponse(review_bullets(resume_text, rewriter=rewriter, keyword_coverage=coverage))
 
 
+async def content_score(request: Request) -> JSONResponse:
+    """
+    Rule-based score of the resume's content, shown apart from parse readability and fit. With a
+    Gemini key the top improvements also get worded advice, which never changes the score.
+    """
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
+    resume_text = str(body.get("resume_text") or "")
+    jd_text = str(body.get("jd_text") or "")
+    if not resume_text.strip():
+        return JSONResponse({"error": "resume_text is required"}, status_code=400)
+    if len(resume_text) > MAX_COVERAGE_CHARS or len(jd_text) > MAX_COVERAGE_CHARS:
+        return JSONResponse({"error": "Text too long for the content score"}, status_code=413)
+
+    report = score_content(resume_text, jd_text)
+    if GLOBAL_ORCHESTRATOR.api_key and body.get("advice", True):
+        coach = ContentCoachAgent(api_key=GLOBAL_ORCHESTRATOR.api_key)
+        await run_in_threadpool(add_advice, report, coach, resume_text, jd_text)
+    return JSONResponse(report)
+
+
 async def delete_session_route(request: Request) -> JSONResponse:
     """Deletes one saved session: database rows, the session file, and nothing else."""
     auth_err = verify_bearer_auth(request)
@@ -780,11 +841,13 @@ routes = [
     Route("/api/pipeline/curriculum", run_curriculum, methods=["POST"]),
     Route("/api/curriculum/toggle-task", toggle_curriculum_task, methods=["POST"]),
     Route("/api/voice/transcribe", transcribe_voice, methods=["POST"]),
+    Route("/api/voice/analyze", analyze_voice_text, methods=["POST"]),
     Route("/api/semantic/similarity", semantic_similarity, methods=["POST"]),
     Route("/api/export/pdf", export_pdf, methods=["POST"]),
     Route("/api/parse/document", parse_document, methods=["POST"]),
     Route("/api/analysis/keyword-coverage", keyword_coverage, methods=["POST"]),
     Route("/api/analysis/bullet-review", bullet_review, methods=["POST"]),
+    Route("/api/analysis/content-score", content_score, methods=["POST"]),
     Route("/api/sessions", list_sessions, methods=["GET"]),
     Route("/api/sessions/{session_id}", load_session, methods=["GET"]),
     Route("/api/sessions/{session_id}", delete_session_route, methods=["DELETE"]),
