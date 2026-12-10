@@ -3,7 +3,7 @@ utils/content_score.py
 Weighted, rule-based score of what a resume says. No LLM; the same text always scores the same.
 
 The eight categories and their weights are the ones Hirenix ships to the browser, which a real
-scan showed to be its aggregation (docs/ATS_REVERSE_ENGINEERING_REPORT.md, section 14.3). The
+scan showed to be its aggregation. The
 checks and thresholds inside each category are InterviewIQ's own.
 
 This is not an ATS score. It is shown on its own and never enters the fit composite or the

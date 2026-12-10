@@ -22,7 +22,7 @@
   - `utils/content_score.py`, `agents/content_coach.py`: weighted content score with the top three improvements; optional guarded Gemini advice.
   - `utils/recruiter_checks.py`: nine personal-detail flags, never scored. `utils/parse_readability.py` also flags a flattened skills grid.
   - `frontend/dist/assets/voice-capture.js`, `pcm-worklet.js`: 16 kHz WAV capture, chunks cut at pauses, near-live transcript. `POST /api/voice/analyze`.
-  - `docs/ATS_REVERSE_ENGINEERING_REPORT.md`; adoption table in `docs/ATS_RESEARCH_AND_NEXT_PHASE.md` section 8.
+  - Resume-checker study (kept on the owner's computer, not in the repository); adoption table in `docs/ATS_RESEARCH_AND_NEXT_PHASE.md` section 8.
 - **Skills used**: `/sop`, `/testing`, `/project-kt`.
 
 ## 2. Verified Test Baselines (The Iron Law Proof)

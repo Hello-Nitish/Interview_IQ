@@ -1720,3 +1720,8 @@ Executed the complete user-mandated Multi-Agent Orchestration Framework:
 - **Added:** `build/windows/installer/project.nsi`, per user, ships the sidecar. The Wails template was not used as is: it left the sidecar out, needed admin rights and removed the whole install folder.
 - **Verified:** silent install, launch, uninstall; a planted file and the user data survived. 408 tests OK.
 - **Open:** code signing; wizard pages and microphone on a second machine.
+
+## 2026-12-10 — Resume-checker study taken out of the repository
+
+- **Decided:** the repository is public, and the study names other companies, describes their faults and lists test records left on their sites. It stays on the owner's computer and is ignored by git. The adoption table remains.
+- **History:** the commits from the one that added it onwards were rewritten the same day and force-pushed, so no commit on a branch contains it.

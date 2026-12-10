@@ -3,8 +3,8 @@ utils/recruiter_checks.py
 Nine things a recruiter may react to that have nothing to do with whether software can read
 the file. They are shown next to the parse check and never change any score.
 
-The list follows the red-flag checks published by ATS Verification (see
-docs/ATS_REVERSE_ENGINEERING_REPORT.md, section 4.6). Norms differ by country and employer:
+The list follows the red-flag checks published by ATS Verification.
+Norms differ by country and employer:
 a date of birth or a parent's name is common on resumes in some places, so these are flags
 to consider, not errors.
 
