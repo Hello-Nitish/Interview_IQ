@@ -1,0 +1,21 @@
+{
+  "_about": "Curated skill and degree synonyms for the deterministic keyword coverage report (utils/keyword_coverage.py). Reviewable by hand. Each group maps one canonical term to the spellings that should count as the same keyword. Matching is case-insensitive, token-based, with light stemming (for example 'manage' and 'management' match). Add a group only when the equivalence is unambiguous.",
+  "groups": [
+    {"canonical": "Power BI", "variants": ["PowerBI", "Power-BI"]},
+    {"canonical": "SQL", "variants": ["Structured Query Language"]},
+    {"canonical": "TypeScript", "variants": ["TS"]},
+    {"canonical": "Node.js", "variants": ["NodeJS", "Node JS"]},
+    {"canonical": "PostgreSQL", "variants": ["Postgres"]},
+    {"canonical": "Kubernetes", "variants": ["K8s"]},
+    {"canonical": "Amazon Web Services", "variants": ["AWS"]},
+    {"canonical": "Artificial Intelligence", "variants": ["AI"]},
+    {"canonical": "Machine Learning", "variants": ["ML"]},
+    {"canonical": "Natural Language Processing", "variants": ["NLP"]},
+    {"canonical": "Customer Relationship Management", "variants": ["CRM"]},
+    {"canonical": "Human Resources", "variants": ["HR"]},
+    {"canonical": "Microsoft Excel", "variants": ["Excel"]},
+    {"canonical": "Master of Business Administration", "variants": ["MBA"]},
+    {"canonical": "Bachelor of Technology", "variants": ["B.Tech", "BTech"]},
+    {"canonical": "Master of Technology", "variants": ["M.Tech", "MTech"]}
+  ]
+}

@@ -32,8 +32,8 @@ class Orchestrator:
             self.session_id = session_id
             self.state = SessionManager.load_session(session_id)
         else:
-            self.session_id = SessionManager.create_session()
-            self.state = SessionManager.load_session(self.session_id)
+            # In memory until the first real save: an empty session must not be written at launch.
+            self.session_id, self.state = SessionManager.new_session()
 
     def set_api_key(self, api_key: Optional[str]):
         self.api_key = api_key
@@ -360,46 +360,6 @@ class Orchestrator:
 
         SessionManager.save_session(self.session_id, self.state)
         return plan
-
-    def toggle_curriculum_asset(self, day_num: int, resource_id: str, checked: bool) -> Dict[str, Any]:
-        """
-        Toggles completion state of a specific curriculum resource in SQLite and session state.
-        Returns the updated progress summary.
-        """
-        from utils.database import DatabaseManager
-
-        plan = self.state.get("curriculum_plan", {})
-        checked_list = self.state.get("checked_resources", [])
-
-        if checked and resource_id not in checked_list:
-            checked_list.append(resource_id)
-        elif not checked and resource_id in checked_list:
-            checked_list.remove(resource_id)
-
-        self.state["checked_resources"] = checked_list
-
-        # Compute progress metrics
-        total_resources = sum(len(day.get("resources", [])) for day in plan.get("days", []))
-        completed = len(checked_list)
-        progress_pct = int((completed / max(1, total_resources)) * 100)
-        days_completed = int((completed / max(1, total_resources)) * 7)
-
-        try:
-            DatabaseManager.update_curriculum_progress(
-                session_id=self.session_id,
-                checked_items=checked_list,
-                days_completed=days_completed
-            )
-        except Exception:
-            pass
-
-        SessionManager.save_session(self.session_id, self.state)
-        return {
-            "total_resources": total_resources,
-            "completed_resources": completed,
-            "progress_percentage": progress_pct,
-            "days_completed": days_completed
-        }
 
     def ingest_data(self, resume_text: str, jd_text: str):
         """Ingests raw candidate resume and target JD benchmarks."""

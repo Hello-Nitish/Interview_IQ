@@ -1662,13 +1662,72 @@ Executed the complete user-mandated Multi-Agent Orchestration Framework:
    - Confirm all 151 tests pass with zero failures.
 4. **Before the next phase:** get the frontend-ownership decision (KT Section 10.1, blocker 1), then continue Phase A (parser preview, scanned-PDF detection, layout checks).
 
+## 2026-12-06 — SOP testing and cleanup pass (commit `3fa42bc`)
 
+- **Scope:** `/testing` across the Python code, the shipped UI and the Go shell, then `/sop` fixes.
+- **Bugs fixed** (each has a test in `tests/test_regressions_2026_12_06.py`):
+  - Sidecar: malformed JSON returns 400 (was 500); JSON bodies over 4 MB return 413; document upload allow-list returns 415; PDF export with no analysis returns 400.
+  - Curriculum toggle: unknown task ids are rejected and not stored; `days_completed` is computed from the stored plan; a non-integer `day_number` returns 400.
+  - Section splitter: a single caps token such as `SQL` stays in its section.
+  - Company intel: cross-firm aliases removed (BCG no longer maps to McKinsey; "bank" no longer maps to Goldman).
+  - UI: curriculum reads `activities`; a rejected toggle rolls back and shows the error; dead `handleResumeFileUpload` removed; `.doc` removed from the file pickers.
+  - Go: sidecar startup no longer deadlocks when `/health` never answers; no predictable token fallback; token passed by environment; session ids path-escaped; resume read errors reported.
+- **Security:** the sidecar reads its token from `INTERVIEWIQ_TOKEN`. `launch.bat` generates a fresh token per launch. Checked against a live sidecar: 401 without a token, 403 with a wrong one, 200 with the right one.
+- **Cleanup:** removed unused `run_text`, `generate_text`, `toggle_curriculum_asset`, `get_onnx_execution_providers`, `get_all_topics`, `get_blacklisted_models`, `reset_model_registry`, and unused imports and parameters. `requirements.txt` now lists starlette, uvicorn, pypdfium2 and pdfminer.six; streamlit removed.
+- **Tests updated:** five existing tests asserted the old behaviour and now assert the new rule (BCG and JPMorgan mappings, malicious toggle expects 404, functional toggle uses real ids, stress test seeds plans).
+- **Verification:** `Ran 222 tests` `OK`; Go `vet` and `test` pass (10 tests); inline UI script passes `node --check`; pyflakes leaves one kept finding (`utils/pdf_exporter.py:199`).
+- **Not fixed / flagged:** saved curriculum checkmarks are not returned on reload; the PDF dossier may be missing a question-bank section; the demo-fallback policy is undecided; the Go-to-sidecar handoff was not run end to end.
+- **Git:** committed `3fa42bc` on `feat/e2e-high-fixes`. Not pushed. Checkpoint `ckpt/pre-sop-cleanup` → `d69e3bb`.
+- **Status doc:** `docs/PROJECT_STATUS.md` rewritten in the standard schema on 2026-12-07; the phase matrix moved to Appendix A.
 
+## 2026-12-08 to 2026-12-09 — Completion pass (nine stages, commits after `3fa42bc`)
 
+- **Request:** finish every pending phase and rebuild the PDF parser, which was reported as very bad. Plan approved with the recommended defaults.
+- **Stage 1, parser.** Measured first: 12 synthetic layouts with known answers (`scripts/build_parser_corpus.py`, `scripts/eval_parser.py`, `docs/PARSER_EVAL.md`). Old parser: Skills section empty on two-column resumes, about 20% of words on LaTeX-style PDFs, no sections behind letter-spaced headings, success with no text for scans. Rebuilt in `utils/pdf_text.py`: words from glyph positions in ems, letter-spacing merge, column detection with a header band, tables, running header and page-number handling, per-page quality score with pypdfium2 and pdfminer fallback, optional RapidOCR (205 MB extra) for scans, DOCX text boxes, headers, footers and list bullets, text cleanup. Files passing all checks: 1 to 7 of 12.
+- **Stage 2, defects and hardening.** Offline-capable UI (compiled Tailwind and bundled fonts); sink audit and four unescaped values fixed (a file name could inject script); PDF export escaping and a question-bank section; curriculum and checkmarks restored on session load; sentence-style keyword requirements checked per skill (0% next to a 60% fit before); readiness scores labelled as estimates; invented PDF defaults removed; pipeline fetches stop on HTTP errors; Gemini key in memory unless the user ticks Remember; audit log; 405 for wrong methods; mobile drawer and 44 px targets; JD "Company - Role" split; React build moved out of `frontend/dist`; CI rebuilt (Python 3.11 and 3.12, Go on Windows, bandit, pip-audit, gitleaks, stylesheet check) with `requirements.lock`; Dependabot.
+- **Stage 3, Phase C.** Bullet review with an evidence guard that rejects AI rewrites adding numbers, names or skills, plus interview probes from the keyword gaps.
+- **Stage 4, Phase D.** 15 Hypothesis property tests. They found two real bugs: the guard rejected faithful rewrites because of punctuation, and `#1 ranked` lost its `#`.
+- **Stage 5, Phase E.** Delete a session, delete all (typed confirmation), retention period that only applies once chosen, privacy notice with required consent enforced by the server.
+- **Stage 6, Phase 28.** Live level, pitch and pause measurements while recording; delivery summary; no emotion claims; no near-live transcription.
+- **Stage 7.** Export bundle (JSON plus PDF zip, contact details removed by default), optional signed webhook sent only on a button press, three draft rubric packs, replacing Phase 29 connectors and the LoRA item.
+- **Stage 8, desktop.** Found that the vanilla UI could not work inside the Wails window (page origin `http://wails.localhost`, sidecar on a random port with an unknown token). Fixed with a reverse proxy through the sidecar. Packaged sidecar with PyInstaller (330 MB), user data folder, and verified both the packaged sidecar and the full package. Also stopped every launch from writing an empty session.
+- **Stage 9, verification.** Browser run of the flows never tested before (exam, curriculum persistence, PDF and zip export, shortcuts, dropzone). Final numbers are in `docs/PROJECT_STATUS.md` §2: 368 Python tests OK, 18 Go tests OK, static checks clean.
+- **Not done / open:** old-session purge (needs your yes), privacy wording and rubric pack review, composite "Fit" input mismatch, GitHub CI first run, signing and installer, real-resume evaluation, live Gemini test.
 
+## 2026-12-10 — Voice transcription and the remaining reverse-engineering features
 
+- **Request:** finish what was listed as not included, and check the features recommended after the reverse-engineering study.
+- **Bug found:** the voice simulator never transcribed. The page sent webm, the server reads WAV, and on failure it returned the sentence "Candidate response recorded successfully via DirectML Audio Engine." and scored it. Reproduced, removed, covered by tests. The microphone was also never released after recording.
+- **Voice:** 16 kHz WAV capture in the page, chunks cut at pauses, text shown while speaking; opt-in consent enforced by the server; delivery meter now reads every sample (it had measured 0.3 s of a 6 s recording in a background page).
+- **Added:** content score (eight weighted categories), nine recruiter checks, flattened skills-table check, optional guarded Gemini advice, the study report in `docs/`.
+- **Fixed:** the name check read an `EXPERIENCE` heading as a merged name and skipped `Name | email` header lines.
+- **Recogniser limit found:** Google answers one utterance per request; two sentences with a pause came back as one or as nothing. Chunks now end at every sentence-length pause, and an unrecognised part is reported.
+- **Verification:** 406 Python tests OK, Go tests OK; browser run of voice (synthetic clip), parse check, content score, 375 px.
+- **Open:** push and pull request; old-session purge; wording and rubric review; "Fit" input; Gemini key test; real resumes; installer (NSIS not installed) and code signing; real microphone in the packaged app.
 
+## 2026-12-10 — Release build
 
+- **Request:** take the project to the production stage and decide the open points.
+- **Fixed:** the saved report and PDF used the offline readiness estimate as "Fit" while the screen used the technical match; all use the technical match now. A fit report with no test result no longer prints a composite.
+- **Decided:** privacy wording updated (interview answers go to Gemini); rubric packs stay labelled drafts; old sessions left untouched.
+- **Release:** sidecar and desktop app rebuilt; portable zip of 130 MB under `build/bin/`, not committed.
+- **Verification:** 407 Python tests, Go vet and tests, sink audit, stylesheet, bandit and pip-audit passed locally; offline journey on the packaged sidecar passed except a two-sentence clip (recogniser limit; single sentences transcribe).
+- **Open:** pull request and first CI run; Gemini key test; real resumes; second-machine test; installer and signing.
 
+## 2026-12-10 — Windows installer
 
+- **Approved:** download of NSIS 3.13. SHA-256 matched Microsoft's winget manifest, Defender found nothing; the file is unsigned.
+- **Added:** `build/windows/installer/project.nsi`, per user, ships the sidecar. The Wails template was not used as is: it left the sidecar out, needed admin rights and removed the whole install folder.
+- **Verified:** silent install, launch, uninstall; a planted file and the user data survived. 408 tests OK.
+- **Open:** code signing; wizard pages and microphone on a second machine.
 
+## 2026-12-10 — Resume-checker study taken out of the repository
+
+- **Decided:** the repository is public, and the study names other companies, describes their faults and lists test records left on their sites. It stays on the owner's computer and is ignored by git. The adoption table remains.
+- **History:** the commits from the one that added it onwards were rewritten the same day and force-pushed, so no commit on a branch contains it.
+
+## 2026-12-10 — Resume layout test and rubric review
+
+- **Fixed:** phone read from a year range; skill "R" read from an initial; OCR headings and names without spaces; a missing education heading; everyday words selecting the wrong rubric pack.
+- **Report:** `docs/RUBRIC_PACK_REVIEW.md`. AI review only; the packs stay drafts.
+- **Open:** real resumes; a practitioner's review of the packs; OCR word spacing.

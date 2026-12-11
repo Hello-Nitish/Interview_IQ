@@ -1,0 +1,43 @@
+{
+  "id": "finance",
+  "title": "Finance and quantitative analysis",
+  "status": "draft: needs review by a finance practitioner before it is relied on",
+  "note": "A checklist of what interviewers in this field commonly probe. It does not score the candidate.",
+  "detect": ["dcf", "valuation", "financial modeling", "financial modelling", "equity research", "investment banking",
+             "m&a", "lbo", "portfolio", "derivatives", "risk management", "quantitative", "fixed income", "treasury",
+             "credit analysis", "bloomberg", "ifrs", "gaap", "audit"],
+  "dimensions": [
+    {
+      "name": "Modelling accuracy",
+      "what_good_looks_like": "States assumptions, builds the model from them, and checks that it balances and that sensitivities are sensible.",
+      "probes": [
+        "Walk me through a model you built. What were the three assumptions the result depended on most?",
+        "How did you check that the model was right before anyone relied on it?"
+      ]
+    },
+    {
+      "name": "Valuation judgement",
+      "what_good_looks_like": "Chooses a method for a reason, cross-checks with a second method, and can say what would change the answer.",
+      "probes": [
+        "Why would you value this company with comparables rather than a DCF, or the other way round?",
+        "What would make you change your valuation by more than 20%?"
+      ]
+    },
+    {
+      "name": "Risk awareness",
+      "what_good_looks_like": "Identifies downside cases and the data that would show them early, instead of describing only the base case.",
+      "probes": [
+        "Describe a time a position or forecast went against you. What did you do and what did you change afterwards?",
+        "Which risks in your last analysis could you not quantify, and how did you handle them?"
+      ]
+    },
+    {
+      "name": "Integrity and controls",
+      "what_good_looks_like": "Raises an error or a conflict of interest even when it is inconvenient, and follows review and sign-off steps.",
+      "probes": [
+        "Tell me about a time you found an error in work that was already circulated.",
+        "How do you handle information you are not supposed to share?"
+      ]
+    }
+  ]
+}

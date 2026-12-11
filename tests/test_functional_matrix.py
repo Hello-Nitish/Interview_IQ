@@ -10,12 +10,10 @@ import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation
 import asyncio
 import base64
 import json
-import os
 import unittest
 
 from sidecar import server
 from utils.database import DatabaseManager
-from utils.session_manager import SessionManager
 
 
 class TestFunctionalMatrix(unittest.TestCase):
@@ -283,13 +281,16 @@ class TestFunctionalMatrix(unittest.TestCase):
         curr = data.get("curriculum", {})
         days = curr.get("days", [])
         self.assertEqual(len(days), 7)
+        # Checklist ids follow the UI scheme task_<dayIndex>_<taskIndex>; day 1 must have a task.
+        self.assertTrue(days[0].get("tasks") or days[0].get("activities"))
+        task_id = "task_0_0"
 
         # 2. Toggle Task Checkbox
         sess_id = server.GLOBAL_ORCHESTRATOR.session_id
         status, toggle_res = self._call("POST", "/api/curriculum/toggle-task", {
             "session_id": sess_id,
             "day_number": 1,
-            "task_id": "d1_t1",
+            "task_id": task_id,
             "completed": True,
         })
         self.assertEqual(status, 200)
@@ -297,14 +298,14 @@ class TestFunctionalMatrix(unittest.TestCase):
 
         # Verify task is present in checklist
         plan = DatabaseManager.get_curriculum_plan(sess_id)
-        if plan:
-            self.assertIn("d1_t1", plan.get("checked_items_list", []))
+        self.assertIsNotNone(plan)
+        self.assertIn(task_id, plan.get("checked_items_list", []))
 
         # 3. Untoggle Task Checkbox
         status, toggle_res2 = self._call("POST", "/api/curriculum/toggle-task", {
             "session_id": sess_id,
             "day_number": 1,
-            "task_id": "d1_t1",
+            "task_id": task_id,
             "completed": False,
         })
         self.assertEqual(status, 200)
@@ -318,12 +319,24 @@ class TestFunctionalMatrix(unittest.TestCase):
         status, data = self._call("POST", "/api/voice/transcribe", {"audio_base64": ""})
         self.assertEqual(status, 400)
 
-        # Corrupted / Mock base64 -> graceful recovery
+        # Audio is only sent for transcription with explicit consent
         fake_b64 = base64.b64encode(b"RIFFmockwavheaderdata").decode()
         status, data = self._call("POST", "/api/voice/transcribe", {"audio_base64": fake_b64})
+        self.assertEqual(status, 400)
+
+        # Corrupted audio -> an honest failure: no transcript and no metrics for words never said
+        status, data = self._call("POST", "/api/voice/transcribe", {"audio_base64": fake_b64, "consent": True})
         self.assertEqual(status, 200)
-        self.assertIn("transcript", data)
-        self.assertIn("wpm", data)
+        self.assertFalse(data["success"])
+        self.assertEqual(data["transcript"], "")
+        self.assertNotIn("wpm", data)
+
+        # Metrics for a transcript assembled from chunks
+        status, data = self._call("POST", "/api/voice/analyze",
+                                  {"transcript": "um I built the pipeline", "duration_seconds": 3})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["word_count"], 5)
+        self.assertEqual(data["filler_count"], 1)
 
     # -------------------------------------------------------------------------
     # F10: Semantic Similarity Embeddings
@@ -368,7 +381,13 @@ class TestFunctionalMatrix(unittest.TestCase):
         self.assertTrue(raw_pdf.startswith(b"%PDF-"))
 
     def test_f11_export_pdf_full_dossier(self):
-        status, data = self._call("POST", "/api/export/pdf", {"type": "full_dossier"})
+        # Own state: the dossier export needs an analysis, and must not rely on earlier tests.
+        saved = server.GLOBAL_ORCHESTRATOR.state
+        server.GLOBAL_ORCHESTRATOR.state = {"candidate_name": "Priya", "jd_analysis": {"role_title": "Analyst"}}
+        try:
+            status, data = self._call("POST", "/api/export/pdf", {"type": "full_dossier"})
+        finally:
+            server.GLOBAL_ORCHESTRATOR.state = saved
         self.assertEqual(status, 200)
         self.assertEqual(data.get("status"), "success")
         pdf_b64 = data.get("pdf_base64", "")

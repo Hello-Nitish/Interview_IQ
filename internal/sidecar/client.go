@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -183,5 +184,6 @@ func (c *Client) ListSessions() (map[string]interface{}, error) {
 }
 
 func (c *Client) LoadSession(sessionID string) (map[string]interface{}, error) {
-	return c.request("GET", fmt.Sprintf("/api/sessions/%s", sessionID), nil)
+	// Escape the id so a value containing '/', '?' or '#' cannot change which route is called.
+	return c.request("GET", fmt.Sprintf("/api/sessions/%s", url.PathEscape(sessionID)), nil)
 }

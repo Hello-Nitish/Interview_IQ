@@ -187,7 +187,7 @@ Return STRICT valid JSON:
                         "learning_objective": f"Bridge theoretical knowledge with enterprise deployment in {t4}.",
                         "time_allocation_hours": 1.5,
                         "activities": [
-                            f"Watch cloud architecture overview covering core services (45 mins)",
+                            "Watch cloud architecture overview covering core services (45 mins)",
                             "Review trade-offs between cost, latency, and scalability (30 mins)",
                             "Study service architecture diagrams and cheat sheets (15 mins)"
                         ],

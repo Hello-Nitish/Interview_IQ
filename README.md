@@ -107,31 +107,40 @@ launch.bat
 3. Verifies readiness via `/health`.
 4. Opens the desktop application directly in standalone windowed app mode via Microsoft Edge (`--app=http://127.0.0.1:8000`) or Chrome.
 
+### Desktop app (Windows)
+Build it from the project folder (needs Go, the Wails CLI, Node.js and `pip install pyinstaller`):
+```powershell
+python scripts/build_sidecar.py
+```
+```powershell
+wails build
+```
+The result is `build/bin/InterviewIQ.exe` with its `sidecar/` folder. Keep the two together: copying
+or zipping that pair gives a portable app that needs no Python on the target machine (Windows 10 or 11
+with the WebView2 runtime). The build is not code-signed, so Windows SmartScreen warns on first run.
+A packaged app keeps its data in `%LOCALAPPDATA%\InterviewIQ`. Scanned-PDF OCR is left out unless you
+build with `--with-ocr`.
+
+For a Windows installer, also install [NSIS](https://nsis.sourceforge.io/) and put `makensis` on PATH:
+```powershell
+wails build -nsis
+```
+`build/bin/InterviewIQ-amd64-installer.exe` installs for the current user, without administrator rights,
+into `%LOCALAPPDATA%\Programs\InterviewIQ`. Uninstalling keeps your data in
+`%LOCALAPPDATA%\InterviewIQ` and clears the app's window profile, including a remembered API key.
+
 ---
 
-## 🧪 Automated Test Suite (87/87 Tests Passing)
+## 🧪 Automated Tests
 
-Run the full automated test suite:
-```bash
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
 ```
-
-All 87 tests pass cleanly with 100% success rate:
-- `tests/test_desktop_wails_stack.py`: Desktop configurations, Go entry points, frontend assets, and direct launcher integrity (5 tests).
-- `tests/test_sidecar_api.py`: Sidecar routing, bearer token security, DirectML detection, embeddings, and speech analytics (6 tests).
-- `tests/test_agents.py`: Baseline agent pipeline, formula scoring, and closed-loop retesting (9 tests).
-- `tests/test_timer_and_proctor.py`: Exam timer countdown, proctor focus change detection, and option shuffle invariance (3 tests).
-- `tests/test_pdf_exporter.py`: Full dossier PDF, standalone Strategic Fit Report PDF, and ReportLab vector styling (4 tests).
-- `tests/test_speech_engine.py`: Google Local NLP speech analytics, WPM pacing, and filler word detection (5 tests).
-- `tests/test_company_intel.py`: Corporate leadership principles retrieval and question enrichment (5 tests).
-- `tests/test_database.py`: SQLite schema initialization, multi-round session persistence, and snapshots (5 tests).
-- `tests/test_api_quota_and_cache.py`: Token-Bucket rate pacing, two-tier SHA-256 caching, key validation, and model failover (8 tests).
-- `tests/test_micro_curriculum_agent.py`: 7-day schedule generation, free curated resource mapping, and checklist tracking (9 tests).
-- `tests/test_domain_vocabulary.py`: Phonetic confusion repair, acronym collapse, and domain density scoring (6 tests).
-- `tests/test_speech_analytics_advanced.py`: Disfluency categorization, stutter detection, and STAR sequence adherence (7 tests).
-- `tests/test_integration.py`: End-to-end multi-round lifecycle, PDF dossier generation, and micro-curriculum persistence (2 tests).
-- `tests/test_uat_journeys.py`: End-to-end candidate user journeys across all 6 stages (5 tests).
-- `tests/test_quality_controller.py`: Output schema validation and heuristic guardrails (8 tests).
+```powershell
+go test ./...
+```
+Tests use throwaway databases and run without a Gemini key. CI (`.github/workflows/ci.yml`) also
+rebuilds the stylesheet, audits the HTML sinks and runs security scans.
 
 ---
 

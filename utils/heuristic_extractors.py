@@ -9,16 +9,18 @@ failsafe runs when no API key/quota is available, so its output is shown to real
 """
 
 import re
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 BULLET_PREFIX = re.compile(r"^\s*(?:[-*•·>]+|\d+[.)])\s*")
-MARKDOWN_HEADING = re.compile(r"^\s*#{1,6}\s*")
+# A markdown heading needs a space after the hashes; "#1 ranked" and "#A" are plain text.
+MARKDOWN_HEADING = re.compile(r"^\s*#{1,6}\s+")
 SECTION_HEADINGS = {
     "summary": ("summary", "profile", "objective", "about me", "professional summary",
                 "career summary", "executive summary", "career objective"),
-    "education": ("education", "academic", "academic background", "education & training"),
+    "education": ("education", "academic", "academic background", "education & training", "academics",
+                  "academic qualifications", "educational qualifications"),
     "experience": ("experience", "work experience", "employment", "internship", "professional experience",
-                   "employment history", "work history"),
+                   "employment history", "work history", "internships"),
     "projects": ("projects", "project experience", "key projects", "academic projects", "selected projects"),
     "skills": ("skills", "technical skills", "core competencies", "competencies", "key skills"),
     "certifications": ("certification", "certifications", "licenses", "courses", "certifications & achievements",
@@ -39,6 +41,7 @@ YEAR_PATTERN = re.compile(r"\b(19|20)\d{2}\b(?:\s*[-–]\s*(?:(19|20)\d{2}|Prese
 # Unbounded runs made search quadratic on long lines with no "@".
 EMAIL_PATTERN = re.compile(r"[\w.+-]{1,64}@[\w-]{1,255}\.[\w.-]{1,255}")
 PHONE_PATTERN = re.compile(r"(?<!\d)(\+?\d[\d\s\-()]{8,}\d)(?!\d)")
+YEAR_RANGE_ONLY = re.compile(r"(19|20)\d{2}\s*-\s*(19|20)\d{2}")
 LINKEDIN_PATTERN = re.compile(r"(?:https?://)?(?:www\.)?linkedin\.com/[\w\-/]+", re.IGNORECASE)
 GITHUB_PATTERN = re.compile(r"(?:https?://)?(?:www\.)?github\.com/[\w\-/]+", re.IGNORECASE)
 YEARS_PATTERN = re.compile(r"(\d{1,2})\s*\+?\s*(?:years|yrs|year)\b", re.IGNORECASE)
@@ -69,6 +72,11 @@ def skill_in_text(skill: str, text: str) -> bool:
     skill_tokens = _tokens(skill)
     if not skill_tokens:
         return False
+    name = skill.strip()
+    if len(name) == 1 and name.isalpha():
+        # A one-letter language must not be read from an initial ('R. Iyer') or from 'R&D'.
+        pattern = r"(?<![\w&+#'.-])" + name.upper() + r"(?![\w&+#'-]|\.[ \t]*[A-Z])"
+        return re.search(pattern, text or "") is not None
     text_tokens = _tokens(text)
     n = len(skill_tokens)
     return any(text_tokens[i:i + n] == skill_tokens for i in range(len(text_tokens) - n + 1))
@@ -96,7 +104,9 @@ def requirement_matches(requirement: str, skills: List[str]) -> bool:
 
 def extract_contact(text: str) -> Dict[str, str]:
     email = EMAIL_PATTERN.search(text or "")
-    phone = PHONE_PATTERN.search(text or "")
+    # A year range such as '2018 - 2021' also fits the digit pattern; it is not a phone number.
+    phone = next((m for line in (text or "").split("\n") for m in PHONE_PATTERN.finditer(line)
+                  if len(re.sub(r"\D", "", m.group(1))) >= 8 and not YEAR_RANGE_ONLY.fullmatch(m.group(1).strip())), None)
     linkedin = LINKEDIN_PATTERN.search(text or "")
     github = GITHUB_PATTERN.search(text or "")
     return {
@@ -108,8 +118,16 @@ def extract_contact(text: str) -> Dict[str, str]:
 
 
 def extract_name(lines: List[str]) -> Optional[str]:
-    """Returns the first line in the header area that looks like a personal name."""
-    for line in lines[:4]:
+    """
+    Returns the first line in the header area that looks like a personal name. A header line such
+    as 'Priya Sharma | priya@example.com | +91 ...' is tried by its first segment.
+    """
+    candidates: List[str] = []
+    for raw in lines[:4]:
+        candidates.append(raw)
+        if "|" in raw:
+            candidates.append(raw.split("|", 1)[0].strip())
+    for line in candidates:
         if len(line) > 40 or "@" in line or any(ch.isdigit() for ch in line):
             continue
         if any(word in line.lower() for word in NAME_STOP_WORDS):
@@ -117,6 +135,10 @@ def extract_name(lines: List[str]) -> Optional[str]:
         tokens = line.split()
         if 2 <= len(tokens) <= 4 and all(re.fullmatch(r"[A-Za-z][A-Za-z.'-]*", t) for t in tokens):
             return line.title() if line.isupper() else line
+    # A scan read by OCR can join the two names on the first line: 'MeeraNair'.
+    joined = re.fullmatch(r"([A-Z][a-z]{2,})([A-Z][a-z]{2,})", lines[0].strip()) if lines else None
+    if joined and not any(word in lines[0].lower() for word in NAME_STOP_WORDS):
+        return " ".join(joined.groups())
     return None
 
 
@@ -124,10 +146,31 @@ def _heading_key(line: str) -> Optional[str]:
     cleaned = line.strip().rstrip(":").strip().lower()
     if len(cleaned) > 40:
         return None
+    # OCR of a scan often drops the spaces ('CORECOMPETENCIES'), so compare without them.
+    joined = cleaned.replace(" ", "")
     for key, aliases in SECTION_HEADINGS.items():
-        if cleaned in aliases:
+        if cleaned in aliases or joined in (alias.replace(" ", "") for alias in aliases):
             return key
     return None
+
+
+# Single-word ALL-CAPS headings that close a section. Other single caps tokens (SQL, AWS, GCP)
+# are skill content and must stay in the section they appear in.
+_CLOSING_SINGLE_WORD_HEADINGS = frozenset({
+    "hobbies", "interests", "references", "declaration", "awards",
+    "achievements", "publications", "volunteering", "languages",
+})
+
+
+def _closes_section(line: str) -> bool:
+    """True for an unrecognised ALL-CAPS line that acts as a heading (not a single acronym)."""
+    stripped = line.strip()
+    if not stripped or not stripped.isupper() or len(stripped) > 40:
+        return False
+    words = stripped.split()
+    if len(words) >= 2:
+        return len(words) <= 4
+    return stripped.lower() in _CLOSING_SINGLE_WORD_HEADINGS
 
 
 def split_sections(lines: List[str]) -> Dict[str, List[str]]:
@@ -140,7 +183,7 @@ def split_sections(lines: List[str]) -> Dict[str, List[str]]:
             current = key
             sections.setdefault(current, [])
             continue
-        if line.isupper() and len(line.split()) <= 4 and len(line) <= 40:
+        if _closes_section(line):
             current = None  # an unrecognised ALL-CAPS heading closes the current section
             continue
         if current is not None:
@@ -189,6 +232,43 @@ def extract_years_of_experience(text: str) -> Optional[int]:
     return max(values) if values else None
 
 
+TITLE_WORDS = ("analyst", "engineer", "associate", "consultant", "manager", "specialist",
+               "architect", "designer", "developer", "scientist", "lead", "director", "intern")
+# A suffix such as 'Senior Software Engineer - Backend' names a specialty, not a company.
+SPECIALTY_WORDS = {"backend", "back-end", "frontend", "front-end", "full stack", "fullstack", "remote",
+                   "hybrid", "onsite", "on-site", "contract", "internship", "full-time", "part-time",
+                   "platform", "infrastructure", "data", "ml", "ai", "payments", "mobile", "ios", "android",
+                   "cloud", "devops", "security", "growth", "analytics", "operations"}
+TITLE_SEPARATOR = re.compile(r"\s+(?:[-\u2013\u2014|@]|at)\s+", re.IGNORECASE)
+
+
+def _has_title_word(text: str) -> bool:
+    low = text.lower()
+    return any(re.search(r"\b" + w + r"s?\b", low) for w in TITLE_WORDS)
+
+
+def split_title_line(line: str) -> Optional[Tuple[str, str]]:
+    """
+    Splits a JD title line into (company, role): 'FinTech Global - Senior Python Engineer',
+    'Senior Data Analyst | Flipkart', 'Data Engineer at Swiggy'. Returns None when the line is not
+    such a pair (no separator, both or neither side look like a role, or the other side is a
+    specialty such as 'Backend').
+    """
+    parts = TITLE_SEPARATOR.split(line.strip(), maxsplit=1)
+    if len(parts) != 2:
+        return None
+    first, second = parts[0].strip(" .:"), parts[1].strip(" .:")
+    if not first or not second:
+        return None
+    first_role, second_role = _has_title_word(first), _has_title_word(second)
+    if first_role == second_role:
+        return None
+    role, company = (first, second) if first_role else (second, first)
+    if company.lower() in SPECIALTY_WORDS or len(company) > 60:
+        return None
+    return company, role
+
+
 def extract_jd_role(lines: List[str], default: str) -> str:
     """Role from an explicit label ('Job Title: ...', 'Role: ...') or an early title-like line."""
     label = re.compile(r"^\s*(?:job\s*title|role|position|title)\s*[:\-]\s*(.+)$", re.IGNORECASE)
@@ -199,13 +279,12 @@ def extract_jd_role(lines: List[str], default: str) -> str:
     skip = re.compile(
         r"^\s*(?:mandatory|preferred|required|nice|skills?|responsibilities|qualifications|tools?|"
         r"technologies|about|location|company|employment)\b", re.IGNORECASE)
-    title_words = ("analyst", "engineer", "associate", "consultant", "manager", "specialist",
-                   "architect", "designer", "developer", "scientist", "lead", "director")
     for line in lines[:3]:
         if skip.match(line) or "," in line or len(line) > 80:
             continue
-        if any(term in line.lower() for term in title_words):
-            return line.rstrip(".").strip()
+        if _has_title_word(line):
+            pair = split_title_line(line)
+            return pair[1] if pair else line.rstrip(".").strip()
     return default
 
 
@@ -215,6 +294,10 @@ def extract_jd_company(lines: List[str], default: str) -> str:
         match = label.match(line)
         if match:
             return match.group(1).strip().rstrip(".")
+    for line in lines[:3]:
+        pair = split_title_line(line) if len(line) <= 80 else None
+        if pair:
+            return pair[0]
     return default
 
 
@@ -275,6 +358,7 @@ def _requirement_items(text: str, whole_line: bool) -> List[str]:
     """
     A bullet or sentence under a requirements heading is one requirement (whole_line=True).
     Inline label content such as 'Requirements: Python, SQL, and AWS' is split into items.
+    Returns (match_text, display_label, min_years): '3+ years of SQL' -> ('SQL', '3+ years of SQL', 3).
     """
     body = strip_bullet(text or "")
     if whole_line:
@@ -283,11 +367,14 @@ def _requirement_items(text: str, whole_line: bool) -> List[str]:
         candidates = [seg for part in _split_top_level(body) for seg in re.split(r"\s+and\s+", part)]
     items = []
     for part in candidates:
+        label = LEADING_CONNECTOR.sub("", part.strip().rstrip(".").strip()).strip()
+        years = YEARS_PREFIX.match(part.strip())
         item = YEARS_PREFIX.sub("", part.strip()).strip().rstrip(".").strip()
         item = LEADING_CONNECTOR.sub("", item).strip()
         limit = 160 if whole_line else 70
         if 2 <= len(item) <= limit and "@" not in item and any(ch.isalpha() for ch in item):
-            items.append(item)
+            min_years = int(re.match(r"\d+", years.group(0)).group(0)) if years else None
+            items.append((item, label, min_years))
     return items
 
 
@@ -304,11 +391,14 @@ def extract_jd_requirements(lines: List[str]):
 
     def add(kind: str, text: str, source: str, whole_line: bool):
         target = mandatory if kind == "mandatory" else preferred
-        for item in _requirement_items(text, whole_line):
+        for item, label, min_years in _requirement_items(text, whole_line):
             key = item.lower()
             if key not in seen[kind]:
                 seen[kind].add(key)
-                target.append({"requirement": item, "context": source[:160]})
+                entry = {"requirement": item, "label": label, "context": source[:160]}
+                if min_years is not None:
+                    entry["min_years"] = min_years
+                target.append(entry)
 
     for line in lines:
         m = MANDATORY_LABEL.match(line)

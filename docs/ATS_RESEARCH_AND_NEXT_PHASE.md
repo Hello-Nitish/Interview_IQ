@@ -203,3 +203,26 @@ Ordered by value to the candidate and by how much they depend on the document-to
 - [Resume Worded score guide](https://resumeworded.com/score-guide.php)
 - [Enhancv: two-column resume ATS test](https://enhancv.com/blog/two-column-resume-ats-test/)
 - [scale.jobs: ATS resume scanner score meaning](https://blog.scale.jobs/ats-resume-scanner-score-meaning/)
+
+---
+
+## 8. Correction and what was adopted (2026-12-10)
+
+**Correction to sections 1, 2.3 and 5.** A later study (2026-12-05, not published in this repository) found two exceptions to "no vendor publishes a formula". ATS Verification publishes its parse formula, `100 - 15 x critical - 5 x warning - 1 x info`, and Hirenix ships its eight category weights to the browser; a real scan matched both. They are each one vendor's convention. Neither is "the ATS score".
+
+| Finding in the study | In InterviewIQ | Where |
+|---|---|---|
+| Parse checks with severity and the published penalties | All 11, plus DOCX layout checks | `utils/parse_readability.py` |
+| Extracted-text view | "What the parser sees" | `frontend/dist/index.html` |
+| Recruiter red-flag checks, not scored | All 9 | `utils/recruiter_checks.py` |
+| Eight weighted content categories | Same weights; the checks and thresholds are InterviewIQ's own | `utils/content_score.py` |
+| Rule findings first, model writes the advice only | Optional Gemini advice with a guard; untested against the live service | `agents/content_coach.py` |
+| Top three improvements | Yes | `utils/content_score.py` |
+| Keyword coverage with synonyms, found and missing | Yes | `utils/keyword_coverage.py` |
+| File-specific suggestions, rewrites tied to the source bullet | Yes | `utils/bullet_review.py` |
+| Show parse and content scores separately | Yes; neither enters the composite | UI |
+| Delete and retention for stored resumes | Yes | `utils/data_retention.py` |
+| Name check that survives sidebar layouts; "Profile" as a summary heading; threshold boundaries tested | Yes | `tests/test_content_score.py` |
+
+**Not adopted:** the per-field "recruiter search test" (a fixed keyword list per job family; the job description's own requirements are used instead), vendor paywalls and upsells, and any "ATS pass rate".
+

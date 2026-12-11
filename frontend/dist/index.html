@@ -6,43 +6,11 @@
   <title>InterviewIQ Enterprise — Candidate Assessment & Career Diagnostics Platform</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💼</text></svg>" />
 
-  <!-- Google Fonts: Inter & JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind = window.tailwind || {};
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
-          },
-          colors: {
-            brand: {
-              50: '#eff6ff',
-              100: '#dbeafe',
-              200: '#bfdbfe',
-              500: '#3b82f6',
-              600: '#2563eb',
-              700: '#1d4ed8',
-              800: '#1e40af',
-              900: '#1e3a8a',
-            },
-            slate: {
-              850: '#1e293b',
-              900: '#0f172a',
-            }
-          }
-        }
-      }
-    };
-  </script>
+  <!-- Compiled Tailwind and bundled fonts: no CDN, works offline.
+       Rebuild after changing classes: cd frontend/vanilla && npm run build -->
+  <link rel="stylesheet" href="assets/app.css" />
+  <script src="assets/live-audio.js"></script>
+  <script src="assets/voice-capture.js"></script>
 
   <style>
     :root {
@@ -437,6 +405,26 @@
         scroll-behavior: auto !important;
       }
     }
+
+    /* Narrow screens (M5): the sidebar is an off-canvas drawer over the content, closed by default.
+       Wide screens keep the collapsible column (toggleSidebar adds -ml-72). */
+    #sidebarBackdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.35); z-index: 40; }
+    @media (max-width: 1023px) {
+      #mainSidebar {
+        position: fixed; left: 0; top: 0; bottom: 0; z-index: 50; margin-left: 0 !important;
+        transform: translateX(-100%); transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+      #mainSidebar.sidebar-open { transform: translateX(0); box-shadow: 0 10px 40px rgba(15, 23, 42, 0.25); }
+      #sidebarBackdrop.sidebar-open { display: block; }
+    }
+    @media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+      #mainSidebar { transition: none; }
+    }
+    /* Touch screens: 44 px targets (WCAG 2.5.5); checkboxes at least 24 px (WCAG 2.5.8). */
+    @media (pointer: coarse) {
+      button, a[href], select, summary { min-height: 44px; }
+      input[type="checkbox"], input[type="radio"] { min-width: 24px; min-height: 24px; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex bg-[#F8FAFC] text-[#334155]">
@@ -444,6 +432,7 @@
   <!-- ========================================================================= -->
   <!-- 1. LEFT ENTERPRISE SIDEBAR (INVERTED L-SHAPE CHROME)                      -->
   <!-- ========================================================================= -->
+  <div id="sidebarBackdrop" onclick="setSidebarDrawer(false)" aria-hidden="true"></div>
   <aside id="mainSidebar" class="w-72 bg-white border-r border-slate-200 flex flex-col justify-between h-screen sticky top-0 z-30 select-none transition-all duration-200 shrink-0">
     <div class="p-4 flex flex-col h-full">
       
@@ -638,6 +627,10 @@
               <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
               <span>Raw JSON Telemetry</span>
             </button>
+            <button onclick="exportAllSessions(); closeExportMenu();" class="w-full text-left px-4 py-2 hover:bg-slate-50 text-slate-700 flex items-center gap-2">
+              <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              <span>All sessions (zip, no contact details)</span>
+            </button>
           </div>
         </div>
 
@@ -660,9 +653,9 @@
           </div>
 
           <!-- Role Benchmark Selector Preset -->
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
             <span class="text-xs font-semibold text-slate-500">Benchmark Preset:</span>
-            <select id="roleBenchmarkSelect" onchange="applyRoleBenchmark(this.value)" class="text-xs bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-slate-800 font-medium focus:outline-none focus:border-blue-500 shadow-sm cursor-pointer">
+            <select id="roleBenchmarkSelect" onchange="applyRoleBenchmark(this.value)" class="max-w-full min-w-0 text-xs bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-slate-800 font-medium focus:outline-none focus:border-blue-500 shadow-sm cursor-pointer">
               <option value="custom">Custom Evaluation</option>
               <option value="dist_sys" selected>Senior Distributed Systems Engineer (L5)</option>
               <option value="apm">Associate Product Manager (APM)</option>
@@ -714,7 +707,7 @@
                 <span class="text-xs font-semibold text-slate-700">Click to upload Resume (.pdf, .docx, .txt) or drop here</span>
                 <span class="text-[10px] text-slate-400 mt-0.5">Automated deep text extraction with zero data leakage</span>
               </div>
-              <input type="file" id="resumeFileInput" accept=".pdf,.docx,.doc,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'resume')" />
+              <input type="file" id="resumeFileInput" accept=".pdf,.docx,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'resume')" />
             </div>
 
             <div id="resumeFileBadge" class="hidden items-center justify-between px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-800">
@@ -727,6 +720,8 @@
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
               </button>
             </div>
+
+            <div id="resumeReadability" class="hidden flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700"></div>
 
             <textarea id="resumeInput" rows="11" class="w-full bg-white border border-slate-200 rounded-lg p-3 text-xs font-mono text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition resize-none flex-1 leading-relaxed" placeholder="Or paste plain text / markdown resume here..."></textarea>
           </div>
@@ -750,7 +745,7 @@
                 <span class="text-xs font-semibold text-slate-700">Click to upload JD (.pdf, .docx, .txt) or drop here</span>
                 <span class="text-[10px] text-slate-400 mt-0.5">Automated role benchmarks and mandatory skill extraction</span>
               </div>
-              <input type="file" id="jdFileInput" accept=".pdf,.docx,.doc,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'jd')" />
+              <input type="file" id="jdFileInput" accept=".pdf,.docx,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'jd')" />
             </div>
 
             <div id="jdFileBadge" class="hidden items-center justify-between px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-800">
@@ -819,6 +814,12 @@
           </div>
         </div>
 
+        <!-- Keyword coverage: deterministic, explainable, not part of the fit score -->
+        <div id="keywordCoveragePanel" class="ent-card p-4 hidden"></div>
+        <div id="contentScorePanel" class="ent-card p-4 hidden"></div>
+        <div id="bulletReviewPanel" class="ent-card p-4 hidden"></div>
+        <div id="rubricPanel" class="ent-card p-4 hidden"></div>
+
         <!-- 4 Key Performance Indicator Decks -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
           
@@ -829,7 +830,7 @@
             </div>
             <div class="min-w-0 flex-1">
               <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono truncate">Technical Capability</div>
-              <div id="techMatchScore" class="text-base font-bold text-slate-900 mt-0.5 truncate font-mono">-- / -- Skills</div>
+              <div id="techMatchScore" class="text-base font-bold text-slate-900 mt-0.5 break-words font-mono">-- / -- Skills</div>
               <div class="text-[10px] text-slate-500 font-mono mt-0.5 truncate">(Matched / Total) × 100</div>
             </div>
           </div>
@@ -1081,7 +1082,8 @@
 
           <!-- Waveform Console -->
           <div class="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 gap-4">
-            <canvas id="waveformCanvas" width="500" height="70" class="w-full max-w-lg h-16 rounded-lg bg-white border border-slate-200 shadow-inner"></canvas>
+            <canvas id="waveformCanvas" width="500" height="70" class="w-full max-w-lg h-16 rounded-lg bg-white border border-slate-200 shadow-inner" role="img" aria-label="Live microphone level"></canvas>
+            <div id="liveAudioReadout" class="text-[11px] font-mono text-slate-500" aria-live="off">Level, pitch and pauses are measured on this computer while you record.</div>
             
             <div class="flex items-center gap-3">
               <button onclick="toggleRecording()" id="recordBtn" class="btn-action px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm flex items-center gap-2 transition">
@@ -1090,6 +1092,10 @@
               </button>
               <span id="recordTimer" class="font-mono text-xs text-slate-500 font-semibold">00:00</span>
             </div>
+            <label class="flex items-start gap-2 text-[11px] text-slate-600 max-w-lg">
+              <input type="checkbox" id="voiceConsent" onchange="saveVoiceConsent()" class="mt-0.5 rounded border-slate-300" />
+              <span>Transcribe my answer. The recording is sent to Google's speech service a few seconds at a time, and the text appears while you speak. Leave this off to keep your audio on this computer.</span>
+            </label>
           </div>
 
           <!-- Voice Metrics HUD -->
@@ -1116,9 +1122,11 @@
             </div>
           </div>
 
+          <div id="deliverySummary" class="ent-inset p-4 bg-white hidden"></div>
+
           <div id="voiceTranscriptBox" class="ent-inset p-4 bg-white hidden">
             <div class="text-[10px] font-bold uppercase text-slate-400 font-mono mb-1">Transcribed Response</div>
-            <p id="voiceTranscript" class="text-xs text-slate-700 font-mono leading-relaxed"></p>
+            <p id="voiceTranscript" class="text-xs text-slate-700 font-mono leading-relaxed whitespace-pre-line" aria-live="polite"></p>
           </div>
         </div>
 
@@ -1387,7 +1395,46 @@
     <div class="space-y-3">
       <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider font-mono">Google Gemini API Key</label>
       <input type="password" id="modalApiKeyInput" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs font-mono text-slate-900 focus:outline-none focus:bg-white focus:border-blue-500" placeholder="AIzaSy..." />
+      <div class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-2.5 leading-relaxed" id="privacyNotice">
+        <strong class="text-slate-800">Privacy notice.</strong> With a Gemini key, the text of the resume and job description you analyse, and your interview answers, are sent to Google's Gemini API to produce questions, scores and feedback; see Google's Gemini API terms for how Google handles it. If you turn on transcription in the voice simulator, your recording is sent to Google's speech service. Without a key and with transcription off, your resume, answers and audio stay on this computer unless you send them yourself, for example with the webhook. Saved sessions are stored unencrypted in this app's data folder on this computer. You can delete them below.
+      </div>
+      <label class="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer">
+        <input type="checkbox" id="consentInput" class="mt-0.5 rounded border-slate-300" />
+        <span>I understand that my resume and job description text will be sent to Google when a key is set.</span>
+      </label>
+      <label class="flex items-start gap-2 text-[11px] text-slate-600 cursor-pointer">
+        <input type="checkbox" id="rememberKeyInput" class="mt-0.5 rounded border-slate-300" />
+        <span>Remember this key on this device. It is then stored unencrypted in this browser profile. Leave unticked to keep it in memory until you close the app.</span>
+      </label>
+      <button type="button" onclick="forgetApiKey()" id="forgetKeyBtn" class="hidden text-[11px] text-rose-700 hover:underline self-start">Forget the saved key</button>
       <div id="keyValidationResult" class="text-xs font-mono hidden"></div>
+
+      <div class="border-t border-slate-200 pt-3 space-y-2">
+        <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider font-mono">Webhook (optional)</label>
+        <p class="text-[11px] text-slate-500 leading-relaxed">Send one session's export (contact details removed) to a URL you control, for example your HR system. It only sends when you press the button, and never in the background.</p>
+        <input type="url" id="webhookUrl" placeholder="https://your-system.example/hook" class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono" autocomplete="off" />
+        <input type="password" id="webhookSecret" placeholder="Signing secret (optional, never shown again)" class="w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono" autocomplete="off" />
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="saveWebhook()" class="btn-action px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700">Save webhook</button>
+          <button type="button" onclick="sendWebhook()" class="btn-action px-2.5 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-medium">Send current session</button>
+        </div>
+        <div id="webhookStatus" class="text-[11px] text-slate-500"></div>
+      </div>
+
+      <div class="border-t border-slate-200 pt-3 space-y-2">
+        <label class="text-[11px] font-bold text-slate-700 uppercase tracking-wider font-mono">Saved data</label>
+        <div class="flex items-center gap-2 text-[11px] text-slate-600">
+          <span>Delete saved sessions after</span>
+          <input type="number" id="retentionDays" min="0" max="3650" class="w-20 border border-slate-200 rounded px-2 py-1 text-xs font-mono" />
+          <span>days (0 = keep until I delete them)</span>
+          <button type="button" onclick="saveRetention()" class="btn-action px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-medium text-slate-700">Save</button>
+        </div>
+        <div id="retentionStatus" class="text-[11px] text-slate-500"></div>
+        <div class="flex items-center gap-2">
+          <input type="text" id="deleteAllConfirm" placeholder='Type DELETE ALL' class="w-36 border border-slate-200 rounded px-2 py-1 text-xs font-mono" oninput="document.getElementById('deleteAllBtn').disabled = this.value !== 'DELETE ALL'" />
+          <button type="button" id="deleteAllBtn" onclick="deleteAllData()" disabled class="btn-action px-2.5 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-medium disabled:opacity-40">Delete all saved data</button>
+        </div>
+      </div>
     </div>
 
     <div class="flex justify-end gap-2.5 mt-6">
@@ -1430,8 +1477,16 @@
       return fetch(url, { ...options, headers });
     };
 
+    // Parses a JSON response and throws the server's message on an HTTP error, so a failed step
+    // stops the pipeline with an error instead of continuing with undefined results.
+    const readJson = async (r) => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || data.message || `Request failed (HTTP ${r.status})`);
+      return data;
+    };
+
     const appState = {
-      apiKey: localStorage.getItem("interviewiq_api_key") || "",
+      apiKey: localStorage.getItem("interviewiq_api_key") || "",  // only present if the user chose "Remember"
       sessionId: `session_${Date.now()}`,
       currentStep: 1,
       profile: null,
@@ -1443,6 +1498,7 @@
       testResults: null,
       feedback: null,
       curriculum: null,
+      curriculumChecked: new Set(),  // checklist ids saved on the server (task_<day>_<task>)
       userAnswers: {},
       flaggedQuestions: {},
       currentMcqIndex: 0,
@@ -1453,8 +1509,6 @@
       examTimerInterval: null,
       proctorViolations: 0,
       isRecording: false,
-      mediaRecorder: null,
-      audioChunks: [],
     };
 
     // Preset Benchmarks
@@ -1515,7 +1569,7 @@
 
     function checkHealth() {
       apiFetch(`${API_BASE}/health`)
-        .then(r => r.json())
+        .then(readJson)
         .then(data => {
           if (data.status === "ok") {
             const dml = data.directml;
@@ -1525,7 +1579,8 @@
             const el = document.getElementById("topBarDmlDevice");
             if (el) {
               el.textContent = devText;
-              el.title = `${devName} ${isAvail ? '(DirectML Active)' : '(DirectML Inactive)'}`;
+              const shortName = devName.length > 48 ? `${devName.slice(0, 45)}...` : devName;
+              el.title = `${shortName} ${isAvail ? '(DirectML active)' : '(DirectML inactive)'}`;
             }
             const dot = document.getElementById("topBarDmlDot");
             if (dot) {
@@ -1591,9 +1646,128 @@
       }
     }
 
+    // The breadcrumb names the role that was analysed, not the preset that happens to be selected.
+    function syncRoleLabel() {
+      const role = appState.jdAnalysis && appState.jdAnalysis.role_title;
+      const el = document.getElementById("breadcrumbRole");
+      if (role && el) {
+        el.textContent = role;
+        el.title = role;
+      }
+    }
+
     function loadCurrentPreset() {
       const select = document.getElementById("roleBenchmarkSelect");
       applyRoleBenchmark(select.value);
+    }
+
+    const READABILITY_BANDS = {
+      reads_cleanly: { label: "Reads cleanly", cls: "text-emerald-700 bg-emerald-50 border-emerald-200" },
+      minor_issues: { label: "Minor issues", cls: "text-amber-700 bg-amber-50 border-amber-200" },
+      fix_first: { label: "Fix first", cls: "text-rose-700 bg-rose-50 border-rose-200" },
+    };
+    const READABILITY_SEVERITY = {
+      critical: "text-rose-700", warning: "text-amber-700", info: "text-slate-500",
+    };
+
+    // Renders the parse-readability result for a resume. All values come from the resume file
+    // or from the server, so they are escaped; "What the parser sees" uses textContent.
+    // Notes from the parser itself: OCR use, unreadable pages, column handling. Built with textContent.
+    function parserNotes(parsed) {
+      const notes = [];
+      if (!parsed) return notes;
+      const layout = parsed.layout || {};
+      (Array.isArray(parsed.warnings) ? parsed.warnings : []).forEach((w) => notes.push({ text: w, warn: true }));
+      if (layout.ocr_used && typeof layout.ocr_confidence === "number") {
+        notes.push({ text: `OCR confidence ${Math.round(layout.ocr_confidence * 100)}%. Correct the text below before analysis if anything is wrong.`, warn: true });
+      }
+      if (layout.two_column_pages > 0) {
+        notes.push({ text: "Two-column layout detected. Each column was read on its own, top to bottom.", warn: false });
+      }
+      return notes;
+    }
+
+    // Personal-detail flags. They never change the parse score.
+    function renderRecruiterFlags(panel, recruiter) {
+      if (!recruiter || !Array.isArray(recruiter.flags)) return;
+      const box = document.createElement("div");
+      box.className = "flex flex-col gap-1 border-t border-slate-100 pt-1.5";
+      const title = document.createElement("span");
+      title.className = "font-semibold";
+      title.textContent = recruiter.flags.length
+        ? `Recruiter checks: ${recruiter.flags.length} of ${recruiter.checked} flagged (not part of the score)`
+        : `Recruiter checks: nothing flagged in ${recruiter.checked}`;
+      box.appendChild(title);
+      recruiter.flags.forEach((f) => {
+        const row = document.createElement("span");
+        row.className = "text-slate-500";
+        row.textContent = `${f.label}. ${f.advice}`;
+        box.appendChild(row);
+      });
+      panel.appendChild(box);
+    }
+
+    function renderResumeReadability(readability, parsedText, parsed) {
+      const panel = document.getElementById("resumeReadability");
+      if (!panel) return;
+      panel.innerHTML = "";
+      if (!readability) { panel.classList.add("hidden"); panel.classList.remove("flex"); return; }
+
+      const notes = parserNotes(parsed);
+
+      const band = READABILITY_BANDS[readability.band] || READABILITY_BANDS.fix_first;
+      const header = document.createElement("div");
+      header.className = "flex items-center justify-between gap-2";
+      header.innerHTML = `
+        <span class="font-semibold">Parse check</span>
+        <span class="px-2 py-0.5 rounded border font-mono ${band.cls}">${escapeHtml(band.label)} · ${escapeHtml(readability.score)}/100</span>`;
+      panel.appendChild(header);
+
+      const findings = Array.isArray(readability.findings) ? readability.findings : [];
+      if (findings.length === 0) {
+        const none = document.createElement("p");
+        none.className = "text-slate-500";
+        none.textContent = "No layout or extraction problems found.";
+        panel.appendChild(none);
+      } else {
+        const list = document.createElement("ul");
+        list.className = "flex flex-col gap-1.5";
+        findings.forEach((f) => {
+          const li = document.createElement("li");
+          const sevClass = READABILITY_SEVERITY[f.severity] || "text-slate-500";
+          li.innerHTML = `<span class="font-semibold ${sevClass}">${escapeHtml(f.label)}.</span> ${escapeHtml(f.detail)} <span class="text-slate-500">${escapeHtml(f.fix)}</span>`;
+          list.appendChild(li);
+        });
+        panel.appendChild(list);
+      }
+
+      renderRecruiterFlags(panel, readability.recruiter);
+
+      if (notes.length) {
+        const noteList = document.createElement("ul");
+        noteList.className = "flex flex-col gap-1 border-t border-slate-100 pt-1.5";
+        notes.forEach((n) => {
+          const li = document.createElement("li");
+          li.className = n.warn ? "text-amber-700" : "text-slate-500";
+          li.textContent = n.text;
+          noteList.appendChild(li);
+        });
+        panel.appendChild(noteList);
+      }
+
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.className = "cursor-pointer font-medium text-blue-700";
+      summary.textContent = "What the parser sees";
+      const pre = document.createElement("pre");
+      pre.className = "mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-slate-700 bg-slate-50 rounded p-2";
+      pre.textContent = parsedText || "";
+      details.appendChild(summary);
+      details.appendChild(pre);
+      panel.appendChild(details);
+
+      panel.classList.remove("hidden");
+      panel.classList.add("flex");
     }
 
     async function handleDocumentUpload(file, docType) {
@@ -1612,7 +1786,7 @@
         dropText.innerHTML = `
           <span class="text-xs font-semibold text-blue-600 flex items-center gap-1.5">
             <svg class="animate-spin w-3.5 h-3.5" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-            Extracting text from ${file.name}...
+            Extracting text from ${escapeHtml(file.name)}...
           </span>
         `;
       }
@@ -1669,6 +1843,11 @@
               const pagesText = data.page_count > 1 ? `${data.page_count} pages, ` : "";
               showBadge(file.name, (data.file_type || ext).replace(".", "").toUpperCase(), `(${pagesText}${words} words)`);
               showToast(`Extracted ${words} words from ${file.name}`, "success");
+              if (isResume) {
+                renderResumeReadability(data.readability, data.text, data);
+              } else if (Array.isArray(data.warnings) && data.warnings.length) {
+                showToast(data.warnings.join(" "), "warning");
+              }
             } else {
               showToast(data.error || "Failed to extract text from document", "error");
             }
@@ -1700,12 +1879,8 @@
         badge.classList.add("hidden");
         badge.classList.remove("flex");
       }
+      if (isResume) renderResumeReadability(null, "");
       showToast(`Cleared ${isResume ? "Resume" : "Job Description"}`, "info");
-    }
-
-    function handleResumeFileUpload(e) {
-      const file = e.target.files ? e.target.files[0] : null;
-      if (file) handleDocumentUpload(file, "resume");
     }
 
     function initDragAndDrop() {
@@ -1744,6 +1919,7 @@
 
     // Step Switcher
     function switchStep(stepNum) {
+      if (NARROW_QUERY.matches) setSidebarDrawer(false);  // close the drawer after choosing a step
       if (stepNum >= 2 && !appState.fitReport) {
         populateBenchmarkPreview(document.getElementById("roleBenchmarkSelect")?.value || "dist_sys");
       }
@@ -1792,6 +1968,10 @@
       appState.jdAnalysis = null;
       appState.cultureFit = null;
       appState.fitReport = null;
+      appState.keywordCoverage = null;
+      appState.bulletReview = null;
+      appState.contentScore = null;
+      appState.rubricPack = null;
       appState.questionBank = null;
       appState.onlineTest = null;
       appState.userAnswers = {};
@@ -1799,6 +1979,7 @@
       appState.testResults = null;
       appState.feedback = null;
       appState.curriculum = null;
+      appState.curriculumChecked = new Set();
       resetStepBadges();
       renderFitReport();
       renderQuestionBank();
@@ -1815,8 +1996,20 @@
       });
     }
 
+    const NARROW_QUERY = window.matchMedia("(max-width: 1023px)");
+
+    // On narrow screens the sidebar is a drawer; on wide screens it collapses to the left.
+    function setSidebarDrawer(open) {
+      document.getElementById("mainSidebar").classList.toggle("sidebar-open", open);
+      document.getElementById("sidebarBackdrop").classList.toggle("sidebar-open", open);
+    }
+
     function toggleSidebar() {
       const sb = document.getElementById("mainSidebar");
+      if (NARROW_QUERY.matches) {
+        setSidebarDrawer(!sb.classList.contains("sidebar-open"));
+        return;
+      }
       sb.classList.toggle("-ml-72");
     }
 
@@ -1854,10 +2047,11 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ resume_text: resume, jd_text: jd, api_key: appState.apiKey }),
-        }).then(r => r.json());
+        }).then(readJson);
 
         appState.profile = onboardRes.profile;
         appState.jdAnalysis = onboardRes.jd_analysis;
+        syncRoleLabel();
         appState.cultureFit = onboardRes.culture_fit;
         appState.sessionId = onboardRes.session_id || appState.sessionId;
 
@@ -1866,15 +2060,63 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ profile: appState.profile, jd_analysis: appState.jdAnalysis }),
-        }).then(r => r.json());
+        }).then(readJson);
         appState.fitReport = fitRes.fit_report;
+
+        // Deterministic keyword coverage. Advisory: a failure here never blocks the analysis.
+        try {
+          const kwRes = await apiFetch(`${API_BASE}/api/analysis/keyword-coverage`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ resume_text: resume, jd_text: jd }),
+          }).then(readJson);
+          appState.keywordCoverage = kwRes.success ? kwRes : null;
+        } catch (_) {
+          appState.keywordCoverage = null;
+        }
+
+        // Content score: rule-based, shown on its own. Advisory as well.
+        try {
+          const csRes = await apiFetch(`${API_BASE}/api/analysis/content-score`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ resume_text: resume, jd_text: jd }),
+          }).then(readJson);
+          appState.contentScore = csRes.success ? csRes : null;
+        } catch (_) {
+          appState.contentScore = null;
+        }
+
+        // Bullet review (Phase C). Advisory as well: a failure here never blocks the analysis.
+        try {
+          const brRes = await apiFetch(`${API_BASE}/api/analysis/bullet-review`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ resume_text: resume, jd_text: jd }),
+          }).then(readJson);
+          appState.bulletReview = brRes.success ? brRes : null;
+        } catch (_) {
+          appState.bulletReview = null;
+        }
+
+        // Domain rubric pack, when the job description clearly belongs to one. Advisory as well.
+        try {
+          const rpRes = await apiFetch(`${API_BASE}/api/analysis/rubric-pack`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jd_text: jd }),
+          }).then(readJson);
+          appState.rubricPack = rpRes.pack || null;
+        } catch (_) {
+          appState.rubricPack = null;
+        }
 
         showLoading("Synthesizing 100% Checklist-Covered Question Bank...");
         const qbRes = await apiFetch(`${API_BASE}/api/pipeline/question-bank`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ jd_analysis: appState.jdAnalysis, profile: appState.profile, fit_report: appState.fitReport }),
-        }).then(r => r.json());
+        }).then(readJson);
         appState.questionBank = qbRes.question_bank;
 
         renderFitReport();
@@ -1910,7 +2152,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ question_bank: appState.questionBank, jd_analysis: appState.jdAnalysis }),
-        }).then(r => r.json());
+        }).then(readJson);
         // A new exam starts clean: answers and results from an earlier run must not carry over.
         appState.onlineTest = testRes.online_test;
         appState.userAnswers = {};
@@ -1945,8 +2187,197 @@
       }
     }
 
+    // Renders the keyword coverage report. Every value comes from the resume or JD, so it is escaped.
+    // Phase C panel. Built with textContent only: every value comes from the resume or the server.
+    // Content score. Built with textContent: details quote the resume and the job description.
+    const CONTENT_BANDS = {
+      strong: ["Strong", "text-emerald-700"], fair: ["Fair", "text-amber-700"], needs_work: ["Needs work", "text-rose-700"],
+    };
+
+    function renderContentScore() {
+      const panel = document.getElementById("contentScorePanel");
+      if (!panel) return;
+      panel.replaceChildren();
+      const report = appState.contentScore;
+      if (!report) { panel.classList.add("hidden"); return; }
+      const el = (tag, cls, text) => {
+        const node = document.createElement(tag);
+        node.className = cls;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      };
+      const [bandLabel, bandClass] = CONTENT_BANDS[report.band] || CONTENT_BANDS.needs_work;
+
+      const head = el("div", "flex items-start justify-between gap-3 mb-2");
+      const titles = el("div", "min-w-0");
+      titles.appendChild(el("div", "text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono", "Content score (not an ATS score)"));
+      titles.appendChild(el("div", "text-[11px] text-slate-500 mt-0.5", report.note));
+      if (report.skipped) titles.appendChild(el("div", "text-[11px] text-slate-500", report.skipped));
+      head.appendChild(titles);
+      head.appendChild(el("div", `text-sm font-bold font-mono shrink-0 ${bandClass}`, `${report.score}/100 · ${bandLabel}`));
+      panel.appendChild(head);
+
+      const grid = el("div", "grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1");
+      report.categories.forEach((cat) => {
+        const details = el("details", "text-xs");
+        const summary = el("summary", "cursor-pointer flex items-center gap-2");
+        summary.appendChild(el("span", "flex-1 min-w-0 text-slate-700", `${cat.label} (weight ${cat.weight})`));
+        const bar = el("progress", "w-24 h-1.5 shrink-0");
+        bar.max = 100;
+        bar.value = cat.score == null ? 0 : cat.score;
+        bar.setAttribute("aria-label", `${cat.label} score`);
+        summary.appendChild(bar);
+        summary.appendChild(el("span", "w-10 text-right font-mono text-slate-800 shrink-0", cat.score == null ? "n/a" : `${cat.score}%`));
+        details.appendChild(summary);
+        cat.checks.forEach((c) => {
+          const row = el("div", `pl-3 py-0.5 ${c.status === "pass" ? "text-slate-500" : "text-amber-700"}`);
+          row.textContent = `${c.status === "pass" ? "Pass" : "Improve"}: ${c.detail} ${c.fix}`;
+          details.appendChild(row);
+        });
+        grid.appendChild(details);
+      });
+      panel.appendChild(grid);
+
+      if (report.top_improvements.length) {
+        panel.appendChild(el("div", "text-xs font-semibold text-slate-800 mt-3", "Top improvements"));
+        const list = el("ol", "list-decimal pl-5 text-xs text-slate-700 flex flex-col gap-1 mt-1");
+        report.top_improvements.forEach((item) => {
+          const li = el("li", "", `${item.category}: ${item.detail} ${item.advice || item.fix} (+${item.points} points)`);
+          list.appendChild(li);
+        });
+        panel.appendChild(list);
+      }
+      panel.classList.remove("hidden");
+    }
+
+    function renderBulletReview() {
+      const panel = document.getElementById("bulletReviewPanel");
+      if (!panel) return;
+      const br = appState.bulletReview;
+      panel.replaceChildren();
+      if (!br || !Array.isArray(br.bullets) || br.bullets.length === 0) {
+        panel.classList.add("hidden");
+        return;
+      }
+      const el = (tag, cls, text) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined) n.textContent = text;
+        return n;
+      };
+      const head = el("div", "flex items-start justify-between gap-3 mb-3");
+      const titleBox = el("div", "min-w-0");
+      titleBox.appendChild(el("div", "text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono", "Bullet Review"));
+      titleBox.appendChild(el("div", "text-[11px] text-slate-500 mt-0.5", br.note || ""));
+      head.appendChild(titleBox);
+      const s = br.summary || {};
+      head.appendChild(el("div", "text-xs font-mono text-slate-700 shrink-0",
+        `${s.with_measurable_outcome ?? 0} / ${s.bullets ?? 0} with a result`));
+      panel.appendChild(head);
+
+      const list = el("ul", "flex flex-col");
+      br.bullets.forEach((b) => {
+        const li = el("li", "py-2 border-b border-slate-100 last:border-0");
+        li.appendChild(el("div", "text-xs text-slate-800", b.text));
+        if (b.findings && b.findings.length) {
+          const issues = el("ul", "mt-1 flex flex-col gap-0.5");
+          b.findings.forEach((f) => {
+            const row = el("li", "text-[11px]");
+            row.appendChild(el("span", "font-semibold text-amber-700", `${f.label}. `));
+            row.appendChild(el("span", "text-slate-500", f.suggestion));
+            issues.appendChild(row);
+          });
+          li.appendChild(issues);
+        } else {
+          li.appendChild(el("div", "text-[11px] text-emerald-700 mt-1", "No issues found."));
+        }
+        if (b.rewrite) {
+          const rw = el("div", "text-[11px] mt-1 p-2 rounded bg-blue-50 border border-blue-100 text-blue-900");
+          rw.appendChild(el("span", "font-semibold", "Suggested rewrite: "));
+          rw.appendChild(el("span", "", b.rewrite));
+          li.appendChild(rw);
+        } else if (b.rewrite_rejected) {
+          li.appendChild(el("div", "text-[11px] text-slate-400 mt-1", `AI rewrite withheld: ${b.rewrite_rejected}`));
+        }
+        list.appendChild(li);
+      });
+      panel.appendChild(list);
+
+      if (Array.isArray(br.probes) && br.probes.length) {
+        panel.appendChild(el("div", "text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono mt-4 mb-1", "Interview probes from the gaps"));
+        const probes = el("ul", "flex flex-col gap-1.5");
+        br.probes.forEach((p) => probes.appendChild(el("li", "text-xs text-slate-700", p.probe)));
+        panel.appendChild(probes);
+      }
+      panel.classList.remove("hidden");
+    }
+
+    function renderKeywordCoverage() {
+      const panel = document.getElementById("keywordCoveragePanel");
+      if (!panel) return;
+      const cov = appState.keywordCoverage;
+      if (!cov || !cov.success) {
+        panel.classList.add("hidden");
+        panel.innerHTML = "";
+        return;
+      }
+      const groupHtml = (title, group) => {
+        const rows = (group.keywords || []).map((k) => {
+          const KW_STATUS = {
+            found: ["Found", "bg-emerald-50 text-emerald-700 border-emerald-200"],
+            partial: ["Partial", "bg-amber-50 text-amber-700 border-amber-200"],
+            not_scored: ["Not scored", "bg-slate-50 text-slate-500 border-slate-200"],
+            missing: ["Missing", "bg-rose-50 text-rose-700 border-rose-200"],
+          };
+          const [label, badge] = KW_STATUS[k.status] || KW_STATUS.missing;
+          // Sentence requirements list each named skill: found ones in green, missing ones in red.
+          const terms = Array.isArray(k.terms) && k.terms.length
+            ? `<div class="text-[11px] mt-0.5">${k.match === "any" ? '<span class="text-slate-400">Any of:</span> ' : ""}${
+                k.terms.map((t) => `<span class="${t.found ? "text-emerald-700" : "text-rose-700"}">${escapeHtml(t.term)}</span>`).join(", ")}</div>`
+            : "";
+          const note = k.note ? `<div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(k.note)}</div>` : "";
+          const where = (k.locations || []).map((l) =>
+            `${escapeHtml(l.section)}, line ${escapeHtml(l.line)}: &ldquo;${escapeHtml(l.excerpt)}&rdquo;`
+          ).join("<br>");
+          return `
+            <li class="py-1.5 border-b border-slate-100 last:border-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-medium text-slate-800 min-w-0 truncate">${escapeHtml(k.keyword)}</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${badge}">${label}</span>
+              </div>
+              ${terms}${note}
+              ${where ? `<div class="text-[11px] text-slate-500 mt-0.5">${where}</div>` : ""}
+            </li>`;
+        }).join("");
+        const pct = group.coverage_pct == null ? "n/a" : `${escapeHtml(group.coverage_pct)}%`;
+        return `
+          <div class="min-w-0">
+            <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono">${escapeHtml(title)} &middot; ${pct} found</div>
+            <ul class="mt-1">${rows || '<li class="text-xs text-slate-400 py-1">No requirements in the job description.</li>'}</ul>
+          </div>`;
+      };
+      const overall = cov.summary.keyword_coverage_pct;
+      panel.innerHTML = `
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <div class="min-w-0">
+            <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono">Keyword Coverage (explainable)</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(cov.summary.note)}</div>
+          </div>
+          <div class="text-sm font-bold font-mono text-slate-800 shrink-0">${overall == null ? "n/a" : `${escapeHtml(overall)}%`}</div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${groupHtml("Mandatory", cov.mandatory)}
+          ${groupHtml("Preferred", cov.preferred)}
+        </div>`;
+      panel.classList.remove("hidden");
+    }
+
     function renderFitReport() {
       renderFitHeaderCards();
+      renderKeywordCoverage();
+      renderContentScore();
+      renderBulletReview();
+      renderRubricPanel();
       const fit = appState.fitReport;
       if (!fit) return;
 
@@ -2021,19 +2452,21 @@
         card.dataset.category = cat;
         card.dataset.text = (q.question || "").toLowerCase();
 
-        // Difficulty badge mapping
-        const diffPips = idx % 3 === 0 ? "●●●○ Hard" : idx % 2 === 0 ? "●●○○ Medium" : "●○○○ Easy";
-        const diffCls = idx % 3 === 0 ? "bg-rose-50 text-rose-700 border-rose-200" : idx % 2 === 0 ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-emerald-50 text-emerald-700 border-emerald-200";
+        // Difficulty and time are shown only when the question provides them; they used to be
+        // invented from the card's position (idx % 3).
+        const diffBadge = q.difficulty
+          ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded border bg-slate-50 text-slate-600 border-slate-200">${escapeHtml(q.difficulty)}</span>`
+          : "";
+        const timeBadge = q.time_minutes
+          ? `<span class="text-[10px] text-slate-400 font-mono">${escapeHtml(q.time_minutes)} min</span>`
+          : "";
 
         card.innerHTML = `
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
               <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wider">${escapeHtml(cat)}</span>
-              <span class="text-[10px] font-mono px-2 py-0.5 rounded border ${diffCls}">${diffPips}</span>
-              <span class="text-[10px] text-slate-400 font-mono flex items-center gap-1">
-                <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span>10 min</span>
-              </span>
+              ${diffBadge}
+              ${timeBadge}
             </div>
             <div class="flex items-center gap-2">
               <button onclick="copyQuestionText(${idx})" class="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition flex items-center justify-center shrink-0" title="Copy Question">
@@ -2176,6 +2609,8 @@
       const options = Array.isArray(q.options)
         ? q.options.map((text, i) => ({ letter: String.fromCharCode(65 + i), text }))
         : Object.keys(q.options || {}).sort().map(letter => ({ letter, text: q.options[letter] }));
+      // Option keys come from the API and are placed in an onclick attribute: accept only A-Z.
+      const safeOptions = options.filter(({ letter }) => /^[A-Z]$/.test(letter));
 
       container.innerHTML = `
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -2189,7 +2624,7 @@
         <p class="text-sm font-semibold text-slate-900 leading-relaxed pt-1">${escapeHtml(q.question)}</p>
 
         <div class="space-y-2.5 pt-2">
-          ${options.map(({ letter, text }) => {
+          ${safeOptions.map(({ letter, text }) => {
             const isSelected = appState.userAnswers[idx] === letter;
             const cleanOpt = (text || "").replace(/^[A-D]\)\s*/i, "");
             return `
@@ -2324,7 +2759,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(buildScorePayload()),
-        }).then(r => r.json());
+        }).then(readJson);
         appState.testResults = scoreRes.test_results;
 
         showLoading("Calculating Composite Readiness...");
@@ -2336,7 +2771,7 @@
             test_results: appState.testResults,
             candidate_name: appState.profile?.candidate_name || "Candidate",
           }),
-        }).then(r => r.json());
+        }).then(readJson);
         appState.feedback = fbRes.feedback;
 
         showLoading("Generating Hyper-Personalized 7-Day Sprint...");
@@ -2347,8 +2782,9 @@
             feedback: appState.feedback,
             jd_analysis: appState.jdAnalysis,
           }),
-        }).then(r => r.json());
+        }).then(readJson);
         appState.curriculum = currRes.curriculum;
+        appState.curriculumChecked = new Set();
 
         renderDiagnostics();
         renderCurriculum();
@@ -2472,7 +2908,7 @@
       days.forEach((day, dIdx) => {
         const dayCard = document.createElement("div");
         dayCard.className = "ent-card p-5 space-y-3";
-        const tasks = day.tasks || day.modules || [];
+        const tasks = day.tasks || day.modules || day.activities || [];
 
         dayCard.innerHTML = `
           <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -2480,12 +2916,12 @@
               <span class="text-[10px] font-mono font-bold text-blue-700 uppercase tracking-wider">Day ${dIdx + 1} Module</span>
               <h3 class="text-sm font-bold text-slate-900 mt-0.5">${escapeHtml(day.theme || day.title || 'Technical Drill')}</h3>
             </div>
-            <span class="text-xs font-mono text-slate-500 px-2.5 py-0.5 rounded bg-slate-100 shrink-0 font-medium">${day.duration_hours || 2} Hours</span>
+            <span class="text-xs font-mono text-slate-500 px-2.5 py-0.5 rounded bg-slate-100 shrink-0 font-medium">${escapeHtml(day.duration_hours || 2)} Hours</span>
           </div>
           <div class="space-y-2 pt-1">
             ${tasks.map((task, tIdx) => {
               const taskId = `task_${dIdx}_${tIdx}`;
-              const isDone = (typeof task === 'object' && task.completed);
+              const isDone = appState.curriculumChecked.has(taskId) || (typeof task === 'object' && !!task.completed);
               return `
                 <div id="row_${taskId}" class="task-row flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs hover:border-slate-300 transition ${isDone ? 'task-completed' : ''}">
                   <input type="checkbox" id="${taskId}" onchange="toggleTask(${dIdx + 1}, '${taskId}', this.checked)" ${isDone ? 'checked' : ''} class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-0 cursor-pointer shrink-0" />
@@ -2525,7 +2961,7 @@
       }
 
       try {
-        await apiFetch(`${API_BASE}/api/curriculum/toggle-task`, {
+        const res = await apiFetch(`${API_BASE}/api/curriculum/toggle-task`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -2535,9 +2971,23 @@
             completed: isChecked,
           }),
         });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || `Progress not saved (HTTP ${res.status})`);
+        }
+        const saved = await res.json().catch(() => ({}));
+        if (saved.progress && Array.isArray(saved.progress.checked_items)) {
+          appState.curriculumChecked = new Set(saved.progress.checked_items);
+        }
         updateCurriculumProgress();
         showToast("Progress synchronized to SQLite database", "info");
-      } catch (e) {}
+      } catch (e) {
+        // Roll the row back so the screen matches what the server stored.
+        if (chk) chk.checked = !isChecked;
+        if (row) row.classList.toggle("task-completed", !isChecked);
+        updateCurriculumProgress();
+        showToast(e.message || "Progress not saved", "danger");
+      }
     }
 
     function updateCurriculumProgress() {
@@ -2573,75 +3023,241 @@
     let recordingStartTime = 0;
     let recTimerInterval = null;
 
+    // ---- Live delivery meter (Phase 28). All analysis runs in this page; no audio is sent anywhere. ----
+    // Fed from the same audio tap as transcription, so every sample is measured even when the
+    // page is in the background (animation-frame sampling skipped most of the audio there).
+    const live = { tracker: null, levels: [] };
+    const LEVEL_HISTORY = 250;
+
+    function startLiveMeter(sampleRate) {
+      live.tracker = new LiveAudio.DeliveryTracker(sampleRate);
+      live.levels = [];
+      document.getElementById("deliverySummary").classList.add("hidden");
+    }
+
+    function feedLiveMeter(samples) {
+      if (!live.tracker || !samples.length) return;
+      const m = live.tracker.push(samples);
+      live.levels.push(m.level);
+      if (live.levels.length > LEVEL_HISTORY) live.levels.shift();
+      drawLiveWaveform(m);
+    }
+
+    function drawLiveWaveform(m) {
+      const canvas = document.getElementById("waveformCanvas");
+      const g = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      g.clearRect(0, 0, w, h);
+      const toY = (db) => h - Math.max(0, Math.min(1, (db + 80) / 80)) * h;  // -80 dB .. 0 dB
+      g.strokeStyle = "#cbd5e1";
+      g.beginPath(); g.moveTo(0, toY(LiveAudio.SPEECH_DB)); g.lineTo(w, toY(LiveAudio.SPEECH_DB)); g.stroke();
+      g.strokeStyle = "#2563eb";
+      g.lineWidth = 2;
+      g.beginPath();
+      live.levels.forEach((db, i) => {
+        const x = (i / (LEVEL_HISTORY - 1)) * w;
+        if (i === 0) g.moveTo(x, toY(db)); else g.lineTo(x, toY(db));
+      });
+      g.stroke();
+      const s = live.tracker.summary();
+      document.getElementById("liveAudioReadout").textContent =
+        `Level ${Math.round(m.level)} dB | Pitch ${m.pitch ? Math.round(m.pitch) + " Hz" : "--"} | ` +
+        `Pauses ${s.pauseCount}${m.inPause ? " (pausing)" : ""}`;
+    }
+
+    function stopLiveMeter() {
+      if (!live.tracker) return;
+      const summary = live.tracker.summary();
+      live.tracker = null;
+      document.getElementById("liveAudioReadout").textContent = "Recording stopped.";
+      renderDeliverySummary(summary);
+    }
+
+    // Numbers only: this measures how the answer was delivered, not how the speaker felt.
+    function renderDeliverySummary(sum) {
+      const box = document.getElementById("deliverySummary");
+      box.replaceChildren();
+      const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; n.textContent = text; return n; };
+      box.appendChild(el("div", "text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono mb-2", "Delivery (measured on this device)"));
+      const grid = el("div", "grid grid-cols-2 lg:grid-cols-4 gap-3");
+      const cell = (label, value, note) => {
+        const c = el("div", "", "");
+        c.appendChild(el("div", "text-[10px] text-slate-400 font-mono uppercase", label));
+        c.appendChild(el("div", "text-lg font-bold text-slate-800 font-mono", value));
+        c.appendChild(el("div", "text-[10px] text-slate-500", note));
+        grid.appendChild(c);
+      };
+      cell("Speaking time", `${Math.round(sum.speakingRatio * 100)}%`, `${sum.speakingSeconds.toFixed(1)}s of ${sum.durationSeconds.toFixed(1)}s`);
+      cell("Pauses over 0.7s", String(sum.pauseCount), sum.pauseCount ? `longest ${sum.longestPauseSeconds.toFixed(1)}s, total ${sum.totalPauseSeconds.toFixed(1)}s` : "none");
+      cell("Pitch (median)", sum.pitchMedianHz ? `${Math.round(sum.pitchMedianHz)} Hz` : "--", sum.voicedFrames ? `${sum.voicedFrames} voiced frames` : "no voiced speech measured");
+      cell("Pitch range", sum.pitchRangeSemitones != null ? `${sum.pitchRangeSemitones.toFixed(1)} semitones` : "--", "10th to 90th percentile");
+      box.appendChild(grid);
+      box.appendChild(el("div", "text-[10px] text-slate-400 mt-2", "Pace in words per minute comes from the transcript below. These figures describe delivery; they are not a judgement of the answer."));
+      box.classList.remove("hidden");
+    }
+
+    // ---- Voice capture and near-live transcription. Audio leaves the computer only with consent. ----
+    let voiceTake = null;
+
+    function saveVoiceConsent() {
+      if (document.getElementById("voiceConsent").checked) localStorage.setItem("interviewiq_voice_consent", "1");
+      else localStorage.removeItem("interviewiq_voice_consent");
+    }
+
     async function toggleRecording() {
-      if (!appState.isRecording) {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          appState.mediaRecorder = new MediaRecorder(stream);
-          appState.audioChunks = [];
-
-          appState.mediaRecorder.ondataavailable = e => appState.audioChunks.push(e.data);
-          appState.mediaRecorder.onstop = processAudioRecording;
-
-          appState.mediaRecorder.start();
-          appState.isRecording = true;
-          recordingStartTime = Date.now();
-
-          document.getElementById("recordBtnText").textContent = "Stop Recording & Transcribe";
-          document.getElementById("recordBtn").classList.replace("bg-rose-600", "bg-amber-600");
-
-          recTimerInterval = setInterval(() => {
-            const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
-            const m = Math.floor(elapsed / 60);
-            const s = elapsed % 60;
-            document.getElementById("recordTimer").textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-          }, 1000);
-
-          showToast("Microphone recording active", "info");
-        } catch (e) {
-          showToast("Microphone error: " + e.message, "danger");
-        }
-      } else {
-        appState.mediaRecorder.stop();
-        appState.isRecording = false;
-        clearInterval(recTimerInterval);
-        document.getElementById("recordBtnText").textContent = "Start Microphone Recording";
-        document.getElementById("recordBtn").classList.replace("bg-amber-600", "bg-rose-600");
+      const button = document.getElementById("recordBtn");
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        if (!appState.isRecording) await startRecording();
+        else await stopRecording();
+      } finally {
+        button.disabled = false;
       }
     }
 
-    async function processAudioRecording() {
-      const audioBlob = new Blob(appState.audioChunks, { type: "audio/webm" });
-      const reader = new FileReader();
-      reader.readAsDataURL(audioBlob);
-      reader.onloadend = async () => {
-        const base64Data = reader.result.split(",")[1];
-        showLoading("DirectML Speech Inference & STAR Extraction...");
+    async function startRecording() {
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const take = {
+          stream, parts: [], queue: Promise.resolve(), problem: "", sent: 0, unclear: 0, startedAt: Date.now(),
+          transcribe: document.getElementById("voiceConsent").checked,
+          chunker: new VoiceCapture.Chunker(),
+          ctx: new (window.AudioContext || window.webkitAudioContext)(),
+        };
+        await take.ctx.audioWorklet.addModule("assets/pcm-worklet.js");
+        await take.ctx.resume();
+        take.node = new AudioWorkletNode(take.ctx, "pcm-tap");
+        startLiveMeter(take.ctx.sampleRate);
+        take.flushed = new Promise(resolve => {
+          take.node.port.onmessage = (e) => {
+            feedLiveMeter(e.data.samples);  // measured on this computer
+            if (take.transcribe) {
+              const samples = VoiceCapture.downsample(e.data.samples, take.ctx.sampleRate, VoiceCapture.RATE);
+              take.chunker.push(samples).forEach(chunk => queueChunk(take, chunk));
+            }
+            if (e.data.last) resolve();
+          };
+        });
+        take.ctx.createMediaStreamSource(stream).connect(take.node);
+        take.node.connect(take.ctx.destination);  // the tap outputs silence; this keeps it running
+        voiceTake = take;
+        appState.isRecording = true;
+        document.getElementById("voiceMetrics").classList.add("hidden");
+        document.getElementById("voiceTranscriptBox").classList.toggle("hidden", !take.transcribe);
+        showTranscript("Listening...");
+        recordingStartTime = take.startedAt;
 
+        document.getElementById("recordBtnText").textContent = "Stop Recording";
+        document.getElementById("recordBtn").classList.replace("bg-rose-600", "bg-amber-600");
+        recTimerInterval = setInterval(() => {
+          const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+          const m = Math.floor(elapsed / 60);
+          const s = elapsed % 60;
+          document.getElementById("recordTimer").textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+        }, 1000);
+        showToast("Microphone recording active", "info");
+      } catch (e) {
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        showToast("Microphone error: " + e.message, "danger");
+      }
+    }
+
+    async function stopRecording() {
+      const take = voiceTake;
+      appState.isRecording = false;
+      clearInterval(recTimerInterval);
+      take.stoppedAt = Date.now();
+      document.getElementById("recordBtn").classList.replace("bg-amber-600", "bg-rose-600");
+      document.getElementById("recordBtnText").textContent = "Finishing...";
+      try {
+        take.node.port.postMessage("flush");
+        await Promise.race([take.flushed, new Promise(resolve => setTimeout(resolve, 1000))]);
+        stopLiveMeter();
+        take.stream.getTracks().forEach(t => t.stop());  // releases the microphone
+        take.ctx.close().catch(() => {});
+        const rest = take.chunker.flush();
+        if (rest) queueChunk(take, rest);
+        await processAudioRecording(take);
+      } finally {
+        document.getElementById("recordBtnText").textContent = "Start Microphone Recording";
+      }
+    }
+
+    function bytesToBase64(bytes) {
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(binary);
+    }
+
+    function showTranscript(message) {
+      document.getElementById("voiceTranscript").textContent = message;
+    }
+
+    // Chunks are sent one after another so the text stays in the order it was spoken.
+    function queueChunk(take, samples) {
+      const index = take.sent++;
+      const audio = bytesToBase64(VoiceCapture.encodeWav(samples, VoiceCapture.RATE));
+      take.queue = take.queue.then(async () => {
+        if (!document.getElementById("voiceConsent").checked) return;  // consent withdrawn: send nothing more
         try {
           const res = await apiFetch(`${API_BASE}/api/voice/transcribe`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ audio_base64: base64Data }),
-          }).then(r => r.json());
-
-          hideLoading();
-          document.getElementById("voiceMetrics").classList.remove("hidden");
-          document.getElementById("voiceTranscriptBox").classList.remove("hidden");
-
-          document.getElementById("voiceWPM").textContent = res.wpm || "--";
-          document.getElementById("voiceFillers").textContent = res.filler_count || "0";
-          document.getElementById("voiceFillersList").textContent = (res.fillers_detected || []).join(", ") || "None detected";
-          document.getElementById("voiceSTAR").textContent = `${res.star_alignment?.score_out_of_4 || 0} / 4`;
-          document.getElementById("voiceWordCount").textContent = `${res.word_count || 0} words`;
-          document.getElementById("voiceDuration").textContent = `${res.duration_seconds || 0}s duration`;
-          document.getElementById("voiceTranscript").textContent = res.transcript || "(No speech detected)";
-          showToast("Speech Analytics Extracted", "success");
+            body: JSON.stringify({ audio_base64: audio, consent: true, chunk: index }),
+          }).then(readJson);
+          if (res.transcript) {
+            take.parts.push(res.transcript);
+            showTranscript(take.parts.join(" "));
+          } else if (res.no_speech) {
+            take.unclear += 1;  // there was sound, but no words were recognised: say so at the end
+          } else if (!res.success) {
+            take.problem = res.error || "Transcription failed.";
+          }
         } catch (e) {
-          hideLoading();
-          showToast("Speech transcription error: " + e.message, "danger");
+          take.problem = e.message;
         }
-      };
+      });
+    }
+
+    async function processAudioRecording(take) {
+      document.getElementById("voiceTranscriptBox").classList.remove("hidden");
+      if (!take.transcribe) {
+        showTranscript("Transcription is off, so your audio was not sent anywhere. The delivery measurements above were made on this computer.");
+        return;
+      }
+      await take.queue;
+      const transcript = take.parts.join(" ").trim();
+      if (!transcript) {
+        showTranscript(take.problem || "(No speech was transcribed)");
+        if (take.problem) showToast("Speech transcription error: " + take.problem, "danger");
+        return;
+      }
+      const notes = [];
+      if (take.problem) notes.push(`Part of the recording could not be transcribed: ${take.problem}`);
+      if (take.unclear) notes.push(`${take.unclear} part(s) could not be made out and are missing from this text.`);
+      showTranscript([transcript, ...notes].join("\n\n"));
+
+      try {
+        const res = await apiFetch(`${API_BASE}/api/voice/analyze`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ transcript, duration_seconds: (take.stoppedAt - take.startedAt) / 1000 }),
+        }).then(readJson);
+        document.getElementById("voiceMetrics").classList.remove("hidden");
+        document.getElementById("voiceWPM").textContent = res.wpm || "--";
+        document.getElementById("voiceFillers").textContent = res.filler_count || "0";
+        document.getElementById("voiceFillersList").textContent = (res.fillers_detected || []).join(", ") || "None detected";
+        document.getElementById("voiceSTAR").textContent = `${res.star_alignment?.score_out_of_4 || 0} / 4`;
+        document.getElementById("voiceWordCount").textContent = `${res.word_count || 0} words`;
+        document.getElementById("voiceDuration").textContent = `${res.duration_seconds || 0}s duration`;
+        showToast("Speech analytics ready", "success");
+      } catch (e) {
+        showToast("Speech analytics error: " + e.message, "danger");
+      }
     }
 
     // Command Palette Implementation (Cmd+K / Ctrl+K)
@@ -2710,6 +3326,7 @@
           toggleSidebar();
         } else if (e.key === "Escape") {
           closeCommandPalette();
+          setSidebarDrawer(false);
         } else if (appState.currentStep === 4 && appState.onlineTest) {
           const k = e.key.toUpperCase();
           if (["A", "B", "C", "D"].includes(k) && !e.ctrlKey && !e.metaKey) {
@@ -2742,7 +3359,7 @@
             candidate_name: appState.profile?.candidate_name || "Candidate",
             role_title: appState.jdAnalysis?.role_title || "Target Role",
           }),
-        }).then(r => r.json());
+        }).then(readJson);
 
         downloadBase64PDF(res.pdf_base64, res.filename || "InterviewIQ_Fit_Report.pdf");
         hideLoading();
@@ -2760,7 +3377,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ type: "full_dossier" }),
-        }).then(r => r.json());
+        }).then(readJson);
 
         downloadBase64PDF(res.pdf_base64, res.filename || "InterviewIQ_Full_Dossier.pdf");
         hideLoading();
@@ -2801,7 +3418,7 @@
     // Past Sessions Listing
     async function loadPastSessionsList() {
       try {
-        const res = await apiFetch(`${API_BASE}/api/sessions`).then(r => r.json());
+        const res = await apiFetch(`${API_BASE}/api/sessions`).then(readJson);
         const cont = document.getElementById("pastSessionsContainer");
         if (res.sessions && res.sessions.length > 0) {
           cont.innerHTML = "";
@@ -2812,7 +3429,7 @@
             const rawName = s.candidate_name || s.session_id || "Candidate";
             const initials = rawName.split(" ").filter(Boolean).map(n => n[0]).join("").slice(0, 2).toUpperCase() || "C";
             const scoreVal = s.composite_score || (s.fit_match ? Math.round(s.fit_match) : null);
-            const scoreHtml = scoreVal ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 shrink-0 ml-1.5">${scoreVal}%</span>` : "";
+            const scoreHtml = scoreVal ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 shrink-0 ml-1.5">${escapeHtml(scoreVal)}%</span>` : "";
             btn.innerHTML = `
               <div class="flex items-center gap-2 min-w-0 flex-1">
                 <div class="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600 shrink-0 font-mono">
@@ -2825,6 +3442,14 @@
               </div>
               ${scoreHtml}
             `;
+            const del = document.createElement("span");
+            del.setAttribute("role", "button");
+            del.setAttribute("aria-label", "Delete session for " + rawName);
+            del.title = "Delete this saved session";
+            del.className = "shrink-0 ml-1 px-1.5 text-slate-300 hover:text-rose-600 cursor-pointer text-sm leading-none";
+            del.textContent = "\u00d7";
+            del.onclick = (ev) => { ev.stopPropagation(); deleteSession(s.session_id, rawName); };
+            btn.appendChild(del);
             cont.appendChild(btn);
           });
         } else {
@@ -2836,17 +3461,20 @@
     async function loadSessionData(sessionId) {
       showLoading(`Loading session ${sessionId}...`);
       try {
-        const res = await apiFetch(`${API_BASE}/api/sessions/${sessionId}`).then(r => r.json());
+        const res = await apiFetch(`${API_BASE}/api/sessions/${sessionId}`).then(readJson);
         if (res.state) {
           appState.sessionId = sessionId;
           appState.profile = res.state.profile;
           appState.jdAnalysis = res.state.jd_analysis;
+          syncRoleLabel();
           appState.fitReport = res.state.fit_report;
           appState.questionBank = res.state.question_bank;
           appState.onlineTest = res.state.online_test;
           appState.testResults = res.state.test_results;
           appState.feedback = res.state.feedback;
-          appState.curriculum = res.state.curriculum;
+          // The orchestrator stores the plan as curriculum_plan; older states may use curriculum.
+          appState.curriculum = res.state.curriculum_plan || res.state.curriculum || null;
+          appState.curriculumChecked = new Set((res.curriculum_progress && res.curriculum_progress.checked_items) || []);
           renderFitReport();
           renderQuestionBank();
           renderOnlineTest();
@@ -2873,6 +3501,7 @@
         appState.testResults = null;
         appState.feedback = null;
         appState.curriculum = null;
+      appState.curriculumChecked = new Set();
         appState.userAnswers = {};
         appState.flaggedQuestions = {};
         for (let i = 1; i <= 6; i++) {
@@ -2936,8 +3565,162 @@
     }
 
     // Settings Modal
+    function downloadBase64(base64, filename, mime) {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function exportAllSessions() {
+      try {
+        const r = await apiFetch(`${API_BASE}/api/export/bundle`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}),
+        }).then(readJson);
+        downloadBase64(r.zip_base64, r.filename, "application/zip");
+        showToast(`Exported ${r.count} sessions (contact details removed)`, "success");
+      } catch (e) {
+        showToast(e.message, "danger");
+      }
+    }
+
+    async function loadWebhookStatus() {
+      const el = document.getElementById("webhookStatus");
+      try {
+        const w = await apiFetch(`${API_BASE}/api/settings/webhook`).then(readJson);
+        el.textContent = w.configured ? `Webhook set for ${w.host}${w.has_secret ? " (signed)" : " (unsigned)"}.` : "No webhook set.";
+      } catch (e) {
+        el.textContent = "Could not read the webhook setting.";
+      }
+    }
+
+    async function saveWebhook() {
+      const url = document.getElementById("webhookUrl").value.trim();
+      const secret = document.getElementById("webhookSecret").value;
+      try {
+        const body = secret ? { url, secret } : { url };
+        await apiFetch(`${API_BASE}/api/settings/webhook`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        }).then(readJson);
+        document.getElementById("webhookSecret").value = "";
+        showToast(url ? "Webhook saved" : "Webhook removed", "success");
+        loadWebhookStatus();
+      } catch (e) {
+        showToast(e.message, "danger");
+      }
+    }
+
+    async function sendWebhook() {
+      const w = await apiFetch(`${API_BASE}/api/settings/webhook`).then(readJson).catch(() => null);
+      if (!w || !w.configured) { showToast("Save a webhook URL first", "warning"); return; }
+      if (!window.confirm(`Send this session's export to ${w.host}? Contact details are removed. The data leaves this computer.`)) return;
+      try {
+        const r = await apiFetch(`${API_BASE}/api/webhook/send`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session_id: appState.sessionId }),
+        }).then(readJson);
+        showToast(r.ok ? `Sent to ${r.host} (HTTP ${r.status})` : `${r.host} answered HTTP ${r.status}`, r.ok ? "success" : "warning");
+      } catch (e) {
+        showToast(e.message, "danger");
+      }
+    }
+
+    // Domain rubric pack (finance, clinical research, corporate law): a checklist, never a score.
+    function renderRubricPanel() {
+      const panel = document.getElementById("rubricPanel");
+      if (!panel) return;
+      panel.replaceChildren();
+      const pack = appState.rubricPack;
+      if (!pack) { panel.classList.add("hidden"); return; }
+      const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; n.textContent = text; return n; };
+      panel.appendChild(el("div", "text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono", `Domain rubric: ${pack.title}`));
+      panel.appendChild(el("div", "text-[11px] text-amber-700 mt-0.5", `Status: ${pack.status}`));
+      panel.appendChild(el("div", "text-[11px] text-slate-500 mt-0.5", `${pack.note} Matched on: ${pack.matched_keywords.join(", ")}.`));
+      const list = el("ul", "mt-3 flex flex-col gap-3");
+      pack.dimensions.forEach((d) => {
+        const li = el("li", "");
+        li.appendChild(el("div", "text-xs font-semibold text-slate-800", d.name));
+        li.appendChild(el("div", "text-[11px] text-slate-500", d.what_good_looks_like));
+        const probes = el("ul", "mt-1 list-disc pl-4");
+        d.probes.forEach((p) => probes.appendChild(el("li", "text-[11px] text-slate-700", p)));
+        li.appendChild(probes);
+        list.appendChild(li);
+      });
+      panel.appendChild(list);
+      panel.classList.remove("hidden");
+    }
+
+    async function loadRetentionStatus() {
+      const status = document.getElementById("retentionStatus");
+      try {
+        const r = await apiFetch(`${API_BASE}/api/settings/retention`).then(readJson);
+        document.getElementById("retentionDays").value = r.days;
+        status.textContent = r.configured
+          ? (r.days > 0 ? `Active. ${r.would_delete_now} of ${r.total_sessions} saved sessions are older than ${r.days} days and are removed when the app starts.` : "Sessions are kept until you delete them.")
+          : `Not set: nothing is deleted automatically. Suggested: 90 days (${r.would_delete_now} of ${r.total_sessions} saved sessions are older).`;
+      } catch (e) {
+        status.textContent = "Could not read the retention setting.";
+      }
+    }
+
+    async function saveRetention() {
+      const days = parseInt(document.getElementById("retentionDays").value, 10);
+      if (!(days >= 0)) { showToast("Enter a number of days (0 keeps data until you delete it)", "warning"); return; }
+      try {
+        const before = await apiFetch(`${API_BASE}/api/settings/retention`).then(readJson);
+        if (days > 0 && !window.confirm(`Sessions older than ${days} days will be deleted the next time the app starts (${before.total_sessions === null ? "" : "about "}${days === before.days ? before.would_delete_now : "some"} now). Continue?`)) return;
+        await apiFetch(`${API_BASE}/api/settings/retention`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ days }),
+        }).then(readJson);
+        showToast("Retention saved", "success");
+        loadRetentionStatus();
+      } catch (e) {
+        showToast(e.message, "danger");
+      }
+    }
+
+    async function deleteAllData() {
+      if (document.getElementById("deleteAllConfirm").value !== "DELETE ALL") return;
+      if (!window.confirm("This permanently deletes every saved session and cached AI response. It cannot be undone. Continue?")) return;
+      try {
+        const r = await apiFetch(`${API_BASE}/api/data/delete-all`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "DELETE ALL" }),
+        }).then(readJson);
+        document.getElementById("deleteAllConfirm").value = "";
+        document.getElementById("deleteAllBtn").disabled = true;
+        showToast(`Deleted ${r.sessions} sessions and ${r.cache_rows} cached responses`, "success");
+        loadPastSessionsList();
+        loadRetentionStatus();
+      } catch (e) {
+        showToast(e.message, "danger");
+      }
+    }
+
+    async function deleteSession(sessionId, label) {
+      if (!window.confirm(`Delete the saved session for ${label}? This cannot be undone.`)) return;
+      try {
+        await apiFetch(`${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }).then(readJson);
+        if (appState.sessionId === sessionId) { location.reload(); return; }
+        showToast("Session deleted", "success");
+        loadPastSessionsList();
+      } catch (e) {
+        showToast(e.message, "danger");
+      }
+    }
+
     function openSettingsModal() {
+      loadRetentionStatus();
+      loadWebhookStatus();
+      document.getElementById("consentInput").checked = !!localStorage.getItem("interviewiq_gemini_consent");
+      document.getElementById("voiceConsent").checked = !!localStorage.getItem("interviewiq_voice_consent");
       document.getElementById("modalApiKeyInput").value = appState.apiKey;
+      const stored = !!localStorage.getItem("interviewiq_api_key");
+      document.getElementById("rememberKeyInput").checked = stored;
+      document.getElementById("forgetKeyBtn").classList.toggle("hidden", !stored);
       const d = document.getElementById("settingsDialog");
       if (d.showModal) d.showModal(); else d.setAttribute("open", "");
     }
@@ -2946,9 +3729,24 @@
       if (d.close) d.close(); else d.removeAttribute("open");
     }
 
+    function forgetApiKey() {
+      localStorage.removeItem("interviewiq_api_key");
+      appState.apiKey = "";
+      document.getElementById("modalApiKeyInput").value = "";
+      document.getElementById("rememberKeyInput").checked = false;
+      document.getElementById("forgetKeyBtn").classList.add("hidden");
+      showToast("Saved API key removed from this device", "info");
+    }
+
     async function saveApiKey() {
       const key = document.getElementById("modalApiKeyInput").value.trim();
       const resEl = document.getElementById("keyValidationResult");
+      if (key && !document.getElementById("consentInput").checked) {
+        resEl.classList.remove("hidden", "text-emerald-600");
+        resEl.classList.add("text-rose-600");
+        resEl.textContent = "Tick the privacy consent to use a Gemini key.";
+        return;
+      }
       resEl.classList.remove("hidden", "text-emerald-600", "text-rose-600");
       resEl.textContent = "Validating key with Google Gemini API...";
 
@@ -2956,12 +3754,17 @@
         const res = await apiFetch(`${API_BASE}/api/auth/validate-key`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ api_key: key }),
+          body: JSON.stringify({ api_key: key, consent: document.getElementById("consentInput").checked }),
         }).then(r => r.json());
 
         if (res.valid) {
           appState.apiKey = key;
-          localStorage.setItem("interviewiq_api_key", key);
+          localStorage.setItem("interviewiq_gemini_consent", "1");  // a flag, not a secret
+          if (document.getElementById("rememberKeyInput").checked) {
+            localStorage.setItem("interviewiq_api_key", key);
+          } else {
+            localStorage.removeItem("interviewiq_api_key");  // memory only for this session
+          }
           resEl.classList.add("text-emerald-600");
           resEl.textContent = "✔ Key validated successfully";
           if (res.active_model) {
@@ -3006,6 +3809,7 @@
         warning: "bg-white border-amber-300 text-amber-800",
         info: "bg-white border-blue-300 text-blue-800",
       };
+      colors.error = colors.danger;  // callers use both names for failures
 
       toast.className = `toast-slide px-4 py-2.5 rounded-lg border text-xs font-medium shadow-md flex items-center gap-2 pointer-events-auto ${colors[type] || colors.info}`;
       toast.innerHTML = `<span>${escapeHtml(message)}</span>`;

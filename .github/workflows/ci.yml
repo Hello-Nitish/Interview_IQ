@@ -1,4 +1,4 @@
-name: CI Pipeline
+name: CI
 
 on:
   push:
@@ -11,46 +11,85 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  test:
-    name: Build & Test (Python ${{ matrix.python-version }})
+  python:
+    name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
-
+        python-version: ["3.11", "3.12"]
     env:
       PYTHONPATH: .
-      STREAMLIT_SERVER_HEADLESS: "true"
-      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
-      CI: "true"
       GEMINI_API_KEY: ""
-
     steps:
-    - name: Check out repository
-      uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.lock
+            requirements-dev.txt
+            requirements-ocr.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/vanilla/package-lock.json
+      - name: Install Python dependencies (pinned) and the OCR extra
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt -r requirements-ocr.txt
+      - name: Install UI build tools
+        working-directory: frontend/vanilla
+        run: npm ci
+      - name: Compile check
+        run: python -m compileall -q agents orchestrator sidecar utils scripts tests
+      - name: Stylesheet is up to date
+        working-directory: frontend/vanilla
+        run: |
+          npm run build
+          git diff --exit-code -- ../dist/assets/app.css
+      - name: HTML sink audit
+        working-directory: frontend/vanilla
+        run: node audit-html-sinks.cjs
+      - name: Unit, integration and UI-source tests
+        run: python -m unittest discover -s tests -p "test_*.py"
+      - name: Parser evaluation report
+        run: python scripts/eval_parser.py
 
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v5
-      with:
-        python-version: ${{ matrix.python-version }}
-        cache: 'pip'
+  go:
+    name: Go shell (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./... -count=1
 
-    - name: Install system dependencies (ffmpeg)
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends ffmpeg
-
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-
-    - name: Recursive syntax and bytecode compilation verification
-      run: |
-        python -m compileall -q agents/ frontend/ orchestrator/ utils/ tests/ app.py streamlit_app.py
-
-    - name: Run automated test suite
-      run: |
-        python -m unittest discover -s tests -p "test_*.py" -v
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install scanners
+        run: pip install bandit pip-audit
+      - name: Bandit (medium severity and above)
+        run: bandit -r agents orchestrator sidecar utils -ll -q
+      - name: pip-audit (locked dependencies)
+        run: pip-audit -r requirements.lock --strict
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

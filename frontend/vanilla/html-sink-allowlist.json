@@ -1,0 +1,19 @@
+{
+  "_about": "Names reviewed by hand for audit-html-sinks.cjs (readiness item S6, 2026-12-08). Each value says why the name is safe in an HTML template. Add a name only after reading where its value comes from.",
+  "safe_names": {
+    "band.cls": "class string from the READABILITY_BANDS constant",
+    "sevClass": "class string from the READABILITY_SEVERITY constant",
+    "origText": "the drop zone's own original markup, captured before it was replaced",
+    "idx": "numeric loop index",
+    "dIdx": "numeric loop index",
+    "tIdx": "numeric loop index",
+    "taskId": "built as task_<number>_<number> from loop indexes",
+    "letter": "filtered to a single A-Z letter before rendering (safeOptions)",
+    "scoreHtml": "built just above from escapeHtml(scoreVal) and fixed markup",
+    "diffBadge": "built just above from escapeHtml(q.difficulty) and fixed markup",
+    "timeBadge": "built just above from escapeHtml(q.time_minutes) and fixed markup"
+  },
+  "safe_builders": {
+    "groupHtml": "keyword report rows: every data value passes through escapeHtml; badge and label are fixed strings"
+  }
+}

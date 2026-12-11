@@ -125,7 +125,6 @@ class TestAPIQuotaAndCache(unittest.TestCase):
     def test_validate_api_key_404_fallback(self):
         """Verify validate_api_key gracefully handles 404 on older models and succeeds with available model."""
         from unittest.mock import patch, MagicMock
-        from google.api_core.exceptions import GoogleAPICallError
 
         # Mock list_models returning models list
         mock_model_1 = MagicMock()

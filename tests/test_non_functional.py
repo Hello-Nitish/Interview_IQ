@@ -12,7 +12,6 @@ import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation
 import asyncio
 import concurrent.futures
 import json
-import os
 import time
 import unittest
 
@@ -123,13 +122,19 @@ class TestNonFunctionalMatrix(unittest.TestCase):
         num_workers = 25
         results = []
 
+        # Each worker gets its own 7-day plan so its toggle is a real, valid SQLite write.
+        seven_day_plan = {"days": [{"day_number": d, "tasks": [{"title": "Drill"}]} for d in range(1, 8)]}
+        for idx in range(num_workers):
+            DatabaseManager.save_curriculum_plan(f"stress_session_{idx}", seven_day_plan)
+
         def worker_task(idx):
             sess_id = f"stress_session_{idx}"
-            # 1. Toggle task in SQLite
+            day = (idx % 7) + 1
+            # 1. Toggle task in SQLite (task ids follow the UI scheme task_<dayIndex>_<taskIndex>)
             s1, d1 = self._call("POST", "/api/curriculum/toggle-task", {
                 "session_id": sess_id,
-                "day_number": (idx % 7) + 1,
-                "task_id": f"task_{idx}",
+                "day_number": day,
+                "task_id": f"task_{day - 1}_0",
                 "completed": (idx % 2 == 0),
             })
             # 2. Query sessions
@@ -187,7 +192,8 @@ class TestNonFunctionalMatrix(unittest.TestCase):
                 "task_id": payload,
                 "completed": True,
             })
-            self.assertEqual(status, 200)
+            # No plan exists for this session and the id is not a checklist id: rejected, nothing stored.
+            self.assertEqual(status, 404)
 
         # Confirm sessions table is still intact and operable
         status, data = self._call("GET", "/api/sessions")
@@ -200,7 +206,7 @@ class TestNonFunctionalMatrix(unittest.TestCase):
         self.assertNotIn("AIzaSy", raw_text)
         self.assertNotIn("api_key", data)
 
-        status, data = self._call("POST", "/api/auth/validate-key", {"api_key": "AIzaSyFakeKeyForTest12345"})
+        status, data = self._call("POST", "/api/auth/validate-key", {"api_key": "AIzaSyFakeKeyForTest12345", "consent": True})
         raw_text = json.dumps(data)
         self.assertNotIn("AIzaSyFakeKeyForTest12345", raw_text)
 

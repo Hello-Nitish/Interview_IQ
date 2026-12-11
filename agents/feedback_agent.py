@@ -174,6 +174,39 @@ class FeedbackAgent(BaseAgent):
         unified_list.sort(key=lambda x: priority_order.get(x["priority"], 3))
         return unified_list
 
+    @staticmethod
+    def _fit_input(fit_profile: dict) -> tuple:
+        """
+        The "Fit" of the composite is the technical match, the same figure the Diagnostics card
+        uses, so the screen, the saved report and the PDF agree. Returns (score, assumed).
+        """
+        fit_profile = fit_profile if isinstance(fit_profile, dict) else {}
+        rating = fit_profile.get("technical_rating")
+        rating = rating if isinstance(rating, dict) else {}
+        for value in (fit_profile.get("technical_match_pct"), rating.get("technical_match_pct"),
+                      rating.get("strict_match_percentage")):
+            if value is None or isinstance(value, bool):
+                continue
+            try:
+                return float(str(value).strip().rstrip("%")), False
+            except ValueError:
+                continue
+        return 65.0, True
+
+    @staticmethod
+    def _score_inputs(fit_profile: dict, test_results: dict) -> dict:
+        """
+        Records where the two composite inputs came from. The composite formula is unchanged
+        (0.45 x Fit + 0.55 x Test); this only states when an input was a default (65 or 70), so
+        reports can label the score instead of presenting it as measured.
+        """
+        test_results = test_results or {}
+        return {
+            "fit_score_assumed": FeedbackAgent._fit_input(fit_profile)[1],
+            "fit_score_basis": "technical_match",
+            "test_score_assumed": "percentage" not in test_results,
+        }
+
     def generate_unified_feedback(self, fit_profile: dict, test_results: dict, question_bank: dict = None) -> dict:
         """
         Folds in Online Test results and Fit/Gap data to produce one combined readiness report
@@ -181,8 +214,8 @@ class FeedbackAgent(BaseAgent):
         """
         unified_topics = self.build_unified_topic_readiness(fit_profile, test_results, question_bank)
         
-        # Calculate composite readiness score: 45% structural fit + 55% empirical test
-        fit_score = fit_profile.get("placement_readiness_score", 65.0) if fit_profile else 65.0
+        # Calculate composite readiness score: 45% technical match + 55% empirical test
+        fit_score = self._fit_input(fit_profile)[0]
         test_score = test_results.get("percentage", 70.0) if test_results else 70.0
         overall_readiness_score = round((0.45 * fit_score) + (0.55 * test_score), 1)
 
@@ -201,7 +234,7 @@ class FeedbackAgent(BaseAgent):
 Synthesize an executive candidate readiness diagnostic by combining candidate resume fit data with empirical online test results.
 
 COMPOSITE READINESS SCORE: {overall_readiness_score} / 100 ({readiness_level})
-FIT READINESS SCORE: {fit_score} / 100
+TECHNICAL MATCH (FIT): {fit_score} / 100
 ONLINE TEST SCORE: {test_results.get("score", 0)}/{test_results.get("total_questions", 30)} ({test_score}%)
 
 UNIFIED TOPIC BREAKDOWN:
@@ -250,6 +283,7 @@ Return a JSON object with this exact structure:
             feedback_json["prioritized_topics_for_next_round"] = prioritized_for_next_round
             feedback_json["top_strengths"] = feedback_json.get("strengths_summary", [])
             feedback_json["targeted_study_plan_next_48h"] = feedback_json.get("prioritized_revision_plan", [])
+            feedback_json["score_inputs"] = self._score_inputs(fit_profile, test_results)
             return feedback_json
         except Exception as e:
             return self._generate_failsafe_unified_feedback(
@@ -264,7 +298,7 @@ Return a JSON object with this exact structure:
         if unified_topics is None:
             unified_topics = self.build_unified_topic_readiness(fit_profile, test_results)
 
-        fit_score = fit_profile.get("placement_readiness_score", 65.0)
+        fit_score = self._fit_input(fit_profile)[0]
         test_score = test_results.get("percentage", 70.0)
 
         if overall_score is None:
@@ -319,6 +353,7 @@ Return a JSON object with this exact structure:
         return {
             "headline_verdict": f"Empirical Diagnostic Complete: Candidate scored {overall_score}/100 ({level}) across structural fit and advanced testing.",
             "overall_readiness_score": overall_score,
+            "score_inputs": self._score_inputs(fit_profile, test_results),
             "readiness_level": level,
             "fit_score": fit_score,
             "fit_gap_score": fit_score,

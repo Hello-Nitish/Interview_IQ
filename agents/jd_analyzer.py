@@ -1,4 +1,3 @@
-import re
 from agents.base_agent import BaseAgent
 from utils.heuristic_extractors import clean_lines, extract_jd_company, extract_jd_requirements, extract_jd_role, extract_skills
 from agents.resume_reviewer import COMMON_SKILL_CATALOG
