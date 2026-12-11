@@ -5,6 +5,7 @@ Faults found by running synthetic resumes with known contents through the app (2
 
 import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation.py)
 
+import os
 import unittest
 
 from utils.heuristic_extractors import extract_contact, extract_name, skill_in_text, split_sections
@@ -41,6 +42,13 @@ class ResumeLayoutRegressions(unittest.TestCase):
                    "Security Analyst: audit, risk management and the application portfolio."):
             self.assertIsNone(detect_pack(jd), jd)
         self.assertEqual(detect_pack("Internal Auditor: audit, IFRS, GAAP.")["id"], "finance")
+
+    def test_keyword_requirement_text_is_not_cut_off(self):
+        page = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "dist", "index.html")
+        with open(page, encoding="utf-8") as fh:
+            html = fh.read()
+        row = html.split("escapeHtml(k.keyword)}</span>", 1)[0].rsplit("<span", 1)[1]
+        self.assertNotIn("truncate", row)  # a requirement must be readable in full
 
 
 if __name__ == "__main__":

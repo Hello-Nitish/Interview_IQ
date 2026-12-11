@@ -2342,7 +2342,7 @@
           return `
             <li class="py-1.5 border-b border-slate-100 last:border-0">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-medium text-slate-800 min-w-0 truncate">${escapeHtml(k.keyword)}</span>
+                <span class="text-xs font-medium text-slate-800 min-w-0 break-words">${escapeHtml(k.keyword)}</span>
                 <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${badge}">${label}</span>
               </div>
               ${terms}${note}
