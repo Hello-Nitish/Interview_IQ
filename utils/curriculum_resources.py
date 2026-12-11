@@ -235,8 +235,3 @@ class CurriculumResourceLibrary:
             item["title"] = f"{topic.title()} — {item['title']}"
             customized_fallback.append(item)
         return customized_fallback
-
-    @classmethod
-    def get_all_topics(cls) -> List[str]:
-        """Lists all directly covered canonical topics."""
-        return sorted(list(cls.RESOURCE_DB.keys()))

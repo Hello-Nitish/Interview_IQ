@@ -138,7 +138,7 @@ class GoogleLocalSpeechEngine:
         Transcribes audio bytes using Google Local Speech Recognition endpoint.
         Upgrades include:
           1. Acoustic signal inspection & silence guard.
-          2. Dynamic ambient noise calibration.
+          2. Whole-recording transcription (nothing is trimmed from the start).
           3. Multi-hypothesis candidate extraction and confidence evaluation (`show_all=True`).
           4. Domain phonetic post-correction for specialized business & tech terms.
           5. Support for localized English accents (e.g., 'en-IN', 'en-US', 'en-GB').
@@ -157,6 +157,7 @@ class GoogleLocalSpeechEngine:
             return {
                 "success": False,
                 "transcript": "",
+                "no_speech": True,
                 "error": "Audio appears silent or microphone gain is too low. Please speak closer to the mic.",
                 "audio_quality": quality,
                 "engine": "Google Local NLP (SpeechRecognition)"
@@ -166,15 +167,9 @@ class GoogleLocalSpeechEngine:
             import speech_recognition as sr
             recognizer = sr.Recognizer()
 
-            # Dynamic Energy & Noise Tuning
-            recognizer.dynamic_energy_threshold = True
-            recognizer.energy_threshold = 300
-            recognizer.pause_threshold = 0.8
-
             with sr.AudioFile(io.BytesIO(audio_bytes)) as source:
-                # Calibrate for ambient room noise if audio is sufficiently long
-                if quality.get("duration_seconds", 1.0) >= 0.5:
-                    recognizer.adjust_for_ambient_noise(source, duration=min(0.3, quality.get("duration_seconds", 1.0) / 2.0))
+                # No ambient-noise calibration here: it consumes the opening audio, which record()
+                # then never sees, and its threshold only affects live listening.
                 audio_data = recognizer.record(source)
 
                 # Query Google Speech endpoint with full alternative hypothesis tree
@@ -220,6 +215,7 @@ class GoogleLocalSpeechEngine:
                     return {
                         "success": False,
                         "transcript": "",
+                        "no_speech": True,
                         "error": "No intelligible speech detected. Please articulate clearly.",
                         "audio_quality": quality,
                         "engine": "Google Local NLP (SpeechRecognition)"
@@ -255,7 +251,8 @@ class GoogleLocalSpeechEngine:
 
         except Exception as e:
             error_msg = str(e)
-            if "UnknownValueError" in type(e).__name__:
+            no_speech = "UnknownValueError" in type(e).__name__
+            if no_speech:
                 error_msg = "Could not understand audio. Please check mic input and background noise."
             elif "RequestError" in type(e).__name__:
                 error_msg = "Google Speech Recognition service is unreachable. Check network connectivity."
@@ -263,6 +260,7 @@ class GoogleLocalSpeechEngine:
             return {
                 "success": False,
                 "transcript": "",
+                "no_speech": no_speech,
                 "error": error_msg,
                 "audio_quality": quality,
                 "engine": "Google Local NLP (SpeechRecognition)"

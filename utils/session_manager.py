@@ -5,8 +5,9 @@ class SessionManager:
     SESSIONS_DIR = os.environ.get('INTERVIEWIQ_SESSIONS_DIR') or os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'sessions')
 
     @classmethod
-    def create_session(cls, candidate_name: str = 'Candidate') -> str:
-        os.makedirs(cls.SESSIONS_DIR, exist_ok=True)
+    def new_session(cls, candidate_name: str = 'Candidate'):
+        """A new session id and its initial state, in memory only. Nothing is written until the
+        first save_session, so launching the app does not leave an empty session behind."""
         session_id = 'session_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f')
         initial_state = {
             'session_id': session_id,
@@ -20,6 +21,13 @@ class SessionManager:
             'evaluation': None,
             'feedback': None
         }
+        return session_id, initial_state
+
+    @classmethod
+    def create_session(cls, candidate_name: str = 'Candidate') -> str:
+        """Creates and saves an empty session (kept for callers that need the file to exist)."""
+        os.makedirs(cls.SESSIONS_DIR, exist_ok=True)
+        session_id, initial_state = cls.new_session(candidate_name)
         cls.save_session(session_id, initial_state)
         return session_id
 

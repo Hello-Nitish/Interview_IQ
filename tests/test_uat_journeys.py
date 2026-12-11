@@ -2,8 +2,6 @@ import _isolation  # noqa: F401  (must precede app imports; see tests/_isolation
 import unittest
 import os
 import sys
-import json
-import sqlite3
 
 # Ensure project root is in path
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -15,7 +13,6 @@ from utils.database import DatabaseManager
 from utils.pdf_exporter import PDFDossierExporter
 from utils.speech_analytics import SpeechAnalyticsEngine
 from utils.api_quota_manager import APIQuotaManager
-from utils.curriculum_resources import CurriculumResourceLibrary
 from utils.gemini_client import DEFAULT_MODEL_CASCADE
 from agents.micro_curriculum_agent import MicroCurriculumAgent
 
@@ -299,7 +296,7 @@ class TestRigorousUATJourneys(unittest.TestCase):
         self.assertIn("What is sharding?", md_text)
 
         # Verify TXT builder logic
-        txt_text = "=" * 60 + f"\nINTERVIEWIQ TARGETED QUESTION BANK\n" + "=" * 60 + f"\nCandidate: {orch.state['candidate_name']}\n"
+        txt_text = "=" * 60 + "\nINTERVIEWIQ TARGETED QUESTION BANK\n" + "=" * 60 + f"\nCandidate: {orch.state['candidate_name']}\n"
         for q in qb["technical_questions"]:
             txt_text += f"\n• {q['question']} (Topic: {q['topic_tag']})"
         self.assertIn("INTERVIEWIQ TARGETED QUESTION BANK", txt_text)

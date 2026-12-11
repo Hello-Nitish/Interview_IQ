@@ -1,0 +1,43 @@
+{
+  "id": "clinical_research",
+  "title": "Clinical research and regulatory",
+  "status": "draft: needs review by a clinical research professional before it is relied on",
+  "note": "A checklist of what interviewers in this field commonly probe. It does not score the candidate.",
+  "detect": ["clinical trial", "clinical research", "gcp", "ich-gcp", "protocol", "cro", "pharmacovigilance",
+             "adverse event", "informed consent", "regulatory affairs", "fda", "ema", "cdsco", "irb", "ethics committee",
+             "data management", "case report form", "crf", "edc", "biostatistics", "monitoring visit"],
+  "dimensions": [
+    {
+      "name": "Protocol and GCP compliance",
+      "what_good_looks_like": "Follows the protocol exactly, documents deviations at once, and can explain why a rule exists.",
+      "probes": [
+        "Describe a protocol deviation you handled. How was it documented and reported?",
+        "What would you do if a site wanted to enrol a patient who just missed an eligibility criterion?"
+      ]
+    },
+    {
+      "name": "Patient safety",
+      "what_good_looks_like": "Treats safety reports as time-critical, knows reporting timelines, and escalates instead of waiting.",
+      "probes": [
+        "How do you decide whether an event is serious, and who do you tell, and when?",
+        "Tell me about a safety issue you had to escalate."
+      ]
+    },
+    {
+      "name": "Data quality",
+      "what_good_looks_like": "Checks source against the case report form, resolves queries with evidence, and keeps an audit trail.",
+      "probes": [
+        "How do you check that data entered in the system matches the source records?",
+        "What do you do when a site keeps producing the same data error?"
+      ]
+    },
+    {
+      "name": "Ethics and consent",
+      "what_good_looks_like": "Gets consent properly and records it, protects confidentiality, and respects ethics committee decisions.",
+      "probes": [
+        "What must be true before a participant's informed consent is valid?",
+        "How do you handle participant data when you work across several countries?"
+      ]
+    }
+  ]
+}

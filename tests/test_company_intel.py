@@ -41,9 +41,10 @@ class TestCompanyIntelAgent(unittest.TestCase):
         self.assertIn("Personal Impact", principles)
         self.assertIn("Hypothesis-Driven Problem Solving", principles)
 
-        # Alias test: BCG
+        # BCG is a different firm: it must not borrow McKinsey's principles.
+        # Regression: a "bcg" substring alias used to map it to McKinsey.
         bcg_intel = self.agent.get_company_intelligence("BCG Strategy Group")
-        self.assertEqual(bcg_intel["canonical_name"], "McKinsey & Company")
+        self.assertNotEqual(bcg_intel["canonical_name"], "McKinsey & Company")
 
     def test_curated_finance_and_alias(self):
         intel = self.agent.get_company_intelligence("Goldman Sachs")
@@ -51,9 +52,10 @@ class TestCompanyIntelAgent(unittest.TestCase):
         principles = [p["name"] for p in intel["core_principles"]]
         self.assertIn("Downside Risk Consciousness", principles)
 
-        # Alias test: J.P. Morgan
+        # JPMorgan is a different bank: it must not borrow Goldman's profile.
+        # Regression: a "jpmorgan"/"bank" alias used to map it to Goldman Sachs.
         jpm_intel = self.agent.get_company_intelligence("JPMorgan Chase")
-        self.assertEqual(jpm_intel["canonical_name"], "Goldman Sachs")
+        self.assertNotEqual(jpm_intel["canonical_name"], "Goldman Sachs")
 
     def test_dynamic_fallback_for_unindexed_firm(self):
         intel = self.agent.get_company_intelligence("NexGen Digital Solutions Ltd")

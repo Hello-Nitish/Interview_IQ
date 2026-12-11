@@ -529,6 +529,25 @@ class DatabaseManager:
                 return res
             return None
 
+    @staticmethod
+    def _curriculum_task_ids(days: List[Any]) -> List[List[str]]:
+        """
+        Checklist IDs per day, in the scheme the UI renders: 'task_<dayIndex>_<taskIndex>' with
+        0-based indices. Tasks may be stored under 'tasks', 'modules' or 'activities'.
+        """
+        out: List[List[str]] = []
+        for d_idx, day in enumerate(days):
+            items: List[Any] = []
+            if isinstance(day, dict):
+                items = day.get("tasks") or day.get("modules") or day.get("activities") or []
+            out.append([f"task_{d_idx}_{t_idx}" for t_idx in range(len(items))])
+        return out
+
+    @staticmethod
+    def _days_completed(tasks_by_day: List[List[str]], checked_items: List[str]) -> int:
+        checked = set(checked_items)
+        return sum(1 for ids in tasks_by_day if ids and all(i in checked for i in ids))
+
     @classmethod
     def toggle_curriculum_task(
         cls,
@@ -537,7 +556,10 @@ class DatabaseManager:
         task_id: str,
         completed: bool
     ) -> Dict[str, Any]:
-        """Toggles a task in the curriculum checklist for a given session."""
+        """
+        Toggles one checklist item. day_number is 1-based. A task_id is accepted only when it is a
+        task of that day in the stored plan; anything else is rejected and nothing is written.
+        """
         cls.init_db()
         now = datetime.now().isoformat()
         with cls.get_connection() as conn:
@@ -548,30 +570,32 @@ class DatabaseManager:
             )
             row = cursor.fetchone()
             if not row:
-                return {"success": False, "checked_items": [], "days_completed": 0}
+                return {"success": False, "error": "Curriculum plan not found for this session",
+                        "checked_items": [], "days_completed": 0}
 
             plan_id = row["plan_id"]
             checked_items = json.loads(row["checked_items"]) if row["checked_items"] else []
-            checked_set = set(checked_items)
+            days: List[Any] = []
+            if row["plan_json"]:
+                try:
+                    days = (json.loads(row["plan_json"]) or {}).get("days") or []
+                except (ValueError, AttributeError):
+                    days = []
+            tasks_by_day = cls._curriculum_task_ids(days)
 
+            valid_for_day = tasks_by_day[day_number - 1] if 1 <= day_number <= len(tasks_by_day) else []
+            if task_id not in valid_for_day:
+                return {"success": False, "error": "Task not found in this curriculum",
+                        "checked_items": checked_items,
+                        "days_completed": cls._days_completed(tasks_by_day, checked_items)}
+
+            checked_set = set(checked_items)
             if completed:
                 checked_set.add(task_id)
             else:
                 checked_set.discard(task_id)
-
-            updated_checked = sorted(list(checked_set))
-
-            days_completed = 0
-            if row["plan_json"]:
-                try:
-                    plan_data = json.loads(row["plan_json"])
-                    days = plan_data.get("days", [])
-                    for day in days:
-                        d_tasks = [t.get("task_id") for t in day.get("tasks", []) if t.get("task_id")]
-                        if d_tasks and all(t_id in checked_set for t_id in d_tasks):
-                            days_completed += 1
-                except Exception:
-                    pass
+            updated_checked = sorted(checked_set)
+            days_completed = cls._days_completed(tasks_by_day, updated_checked)
 
             cursor.execute("""
             UPDATE curriculum_plans

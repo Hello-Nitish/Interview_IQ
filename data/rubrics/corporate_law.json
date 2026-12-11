@@ -1,0 +1,43 @@
+{
+  "id": "corporate_law",
+  "title": "Corporate law and legal practice",
+  "status": "draft: needs review by a practising lawyer before it is relied on",
+  "note": "A checklist of what interviewers in this field commonly probe. It is not legal advice and does not score the candidate.",
+  "detect": ["contract", "due diligence", "corporate law", "m&a", "mergers and acquisitions", "legal research",
+             "drafting", "compliance", "litigation", "arbitration", "intellectual property", "shareholder",
+             "term sheet", "regulatory", "companies act", "advocate", "associate counsel", "legal counsel"],
+  "dimensions": [
+    {
+      "name": "Drafting precision",
+      "what_good_looks_like": "Writes clauses that say one thing, defines terms once, and anticipates how the other side could read them.",
+      "probes": [
+        "Show or describe a clause you drafted. How could the other side have read it differently?",
+        "How do you keep defined terms consistent across a long agreement?"
+      ]
+    },
+    {
+      "name": "Issue spotting",
+      "what_good_looks_like": "Finds the material risks in a document or deal and ranks them, instead of listing everything.",
+      "probes": [
+        "In a due diligence exercise, how did you decide which findings to escalate?",
+        "Tell me about a risk you found that others had missed."
+      ]
+    },
+    {
+      "name": "Research and reasoning",
+      "what_good_looks_like": "Uses primary sources, states the rule and the facts that apply it, and says where the law is unsettled.",
+      "probes": [
+        "Walk me through how you researched a question you had no precedent for.",
+        "How do you tell a client that the answer is uncertain?"
+      ]
+    },
+    {
+      "name": "Professional ethics",
+      "what_good_looks_like": "Protects client confidentiality and privilege, flags conflicts early, and does not overstate the position.",
+      "probes": [
+        "What would you do if you realised you had a conflict of interest part-way through a matter?",
+        "A client asks you to describe a risk as smaller than you believe it is. What do you do?"
+      ]
+    }
+  ]
+}

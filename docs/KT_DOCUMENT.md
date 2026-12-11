@@ -38,7 +38,7 @@ InterviewIQ is a placement-preparation platform for MBA Digital Transformation c
 - `POST /api/auth/validate-key` — live key probe
 - `POST /api/pipeline/onboard`, `/fit-analysis`, `/question-bank`, `/online-test`, `/score-test`, `/feedback`, `/curriculum`
 - `POST /api/curriculum/toggle-task`
-- `POST /api/voice/transcribe`, `POST /api/semantic/similarity`
+- `POST /api/voice/transcribe` (WAV, needs `consent: true`), `POST /api/voice/analyze`, `POST /api/analysis/content-score`, `POST /api/semantic/similarity`
 - `POST /api/export/pdf`
 - `POST /api/parse/document` — PDF / DOCX / plain text to extracted text (base64 Data URL or multipart)
 - `GET /api/sessions`, `GET /api/sessions/{session_id}`
@@ -138,6 +138,14 @@ Step-by-step methods used by the sidecar: `ingest_data`, `run_resume_review`, `r
 - **Accessibility target:** WCAG 2.5.5 touch targets (≥ 44 px) and WCAG AAA text contrast on the white theme.
 
 ---
+
+## 9a. Update 2026-12-09 (read this first; sections 5 and 10 below are older)
+
+The phases in section 10.2 are complete. Section 5 describes the old parser: `utils/pdf_text.py` now does the PDF work (see `docs/PARSER_EVAL.md`). Current state, the 368-test baseline, invariants and open decisions are in `docs/PROJECT_STATUS.md`; what changed is in `docs/PROJECT_LOG.md` (entry 2026-12-08 to 2026-12-09); launch status is in `docs/PRODUCTION_READINESS_REPORT.md` section 0.
+
+New API routes: `POST /api/analysis/bullet-review`, `/api/analysis/rubric-pack`, `/api/export/bundle`, `/api/webhook/send`, `/api/data/delete-all`; `GET`/`POST /api/settings/retention`, `/api/settings/webhook`; `DELETE /api/sessions/{id}`. Unknown or wrong-method `/api/*` requests return JSON 404 or 405.
+
+Desktop: the window is served through a reverse proxy to the sidecar (`internal/sidecar/proxy.go`); the old note that the UI could set its own token on DOM ready no longer applies. Build: `python scripts/build_sidecar.py`, then `wails build`.
 
 ## 10. Next Phase, Open Blockers and Where to Start
 

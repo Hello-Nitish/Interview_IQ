@@ -1,19 +1,15 @@
 """
 DirectML Speech-to-Text & Real-Time Vocal Analytics Engine.
 Transcribes candidate audio responses, computes speech metrics (WPM, filler words, clarity),
-and leverages DirectML when hardware is present, with SpeechRecognition and resilient fallbacks.
+and reports the available hardware. Transcription itself uses SpeechRecognition (Google).
 """
 
 import base64
-import io
-import logging
 import re
-import wave
 from typing import Any, Dict, List, Optional
 
 from sidecar.directml.engine import get_directml_engine
-
-logger = logging.getLogger("InterviewIQ.WhisperSTT")
+from utils.speech_engine import GoogleLocalSpeechEngine
 
 FILLER_WORDS = {
     "um", "uh", "er", "ah", "like", "basically", "actually",
@@ -74,57 +70,39 @@ class DirectMLSpeechEngine:
             "hardware_acceleration": self.engine.get_device_info()["device_name"],
         }
 
-    def transcribe_audio_bytes(self, audio_bytes: bytes, mime_type: str = "audio/wav") -> Dict[str, Any]:
+    def transcribe_audio_bytes(self, audio_bytes: bytes) -> Dict[str, Any]:
         """
-        Transcribes audio bytes using SpeechRecognition or DirectML.
-        Returns transcript and speech analytics dictionary.
+        Transcribes WAV audio. Speech recognition runs on Google's servers.
+
+        A failure returns an empty transcript and the reason. No placeholder text is substituted
+        and no metrics are computed, because they would describe words the candidate never said.
+        `no_speech` separates "nothing was said" from a real failure.
         """
-        duration = 5.0  # Default estimate
-
-        # Try to read actual WAV duration
-        try:
-            with wave.open(io.BytesIO(audio_bytes), "rb") as wf:
-                frames = wf.getnframes()
-                rate = wf.getframerate()
-                if rate > 0:
-                    duration = max(0.5, frames / float(rate))
-        except Exception:
-            pass
-
-        # Use speech_recognition if WAV format
-        transcript = ""
-        try:
-            import speech_recognition as sr  # type: ignore
-
-            recognizer = sr.Recognizer()
-            with sr.AudioFile(io.BytesIO(audio_bytes)) as source:
-                audio_data = recognizer.record(source)
-                try:
-                    # Uses Google's free Web Speech API endpoint
-                    transcript = recognizer.recognize_google(audio_data)
-                except Exception as ex:
-                    logger.debug("Speech recognition exception: %s", ex)
-        except Exception as e:
-            logger.debug("SpeechRecognition library error: %s", e)
-
+        result = GoogleLocalSpeechEngine.transcribe_audio_bytes(audio_bytes)
+        transcript = (result.get("transcript") or "").strip()
+        duration = float((result.get("audio_quality") or {}).get("duration_seconds") or 0.0)
         if not transcript:
-            transcript = "Candidate response recorded successfully via DirectML Audio Engine."
-
-        return self.analyze_text_speech_metrics(transcript, duration)
+            return {
+                "success": False,
+                "transcript": "",
+                "no_speech": bool(result.get("no_speech")),
+                "error": result.get("error") or "No speech was transcribed.",
+                "duration_seconds": round(duration, 2),
+            }
+        metrics = self.analyze_text_speech_metrics(transcript, duration)
+        metrics.update({"success": True, "no_speech": False})
+        return metrics
 
     def transcribe_base64(self, b64_audio: str) -> Dict[str, Any]:
-        """Transcribes base64-encoded audio payload."""
+        """Transcribes a base64-encoded WAV payload (a data URL prefix is accepted)."""
         try:
-            # Strip data url prefix if present
             if "," in b64_audio:
                 b64_audio = b64_audio.split(",", 1)[1]
-            raw_bytes = base64.b64decode(b64_audio)
-            return self.transcribe_audio_bytes(raw_bytes)
-        except Exception as e:
-            logger.error("Failed to decode base64 audio: %s", e)
-            return self.analyze_text_speech_metrics(
-                "Audio transcription failed to decode.", 1.0
-            )
+            raw_bytes = base64.b64decode(b64_audio, validate=True)
+        except (ValueError, TypeError):
+            return {"success": False, "transcript": "", "no_speech": False,
+                    "error": "The audio payload is not valid base64.", "duration_seconds": 0.0}
+        return self.transcribe_audio_bytes(raw_bytes)
 
 
 _speech_engine_instance: Optional[DirectMLSpeechEngine] = None

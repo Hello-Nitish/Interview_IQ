@@ -1,3 +1,5 @@
+> **Historical document.** It describes the retired Streamlit deployment (Streamlit Community Cloud, Docker, Hugging Face Spaces). The product is now a desktop app; Streamlit was removed. For the current build and CI see `.github/workflows/ci.yml`, `docs/PROJECT_STATUS.md` and `scripts/build_sidecar.py`.
+
 # GitHub Deployment and Push Strategy Guide
 **Project:** InterviewIQ — Multi-Agent Digital Transformation Placement Intelligence Platform  
 **Target Repository:** `https://github.com/Hello-Nitish/Interview_IQ.git`  
