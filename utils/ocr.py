@@ -22,9 +22,20 @@ _engine = None
 _lock = threading.Lock()
 
 
+def _use_bundled_model() -> None:
+    """In the packaged app the model sits beside the code; tell LiteParse where (it looks in
+    %LOCALAPPDATA%\\liteparse otherwise). A value the user set is left alone."""
+    import os
+    import sys
+    bundled = os.path.join(getattr(sys, "_MEIPASS", ""), "ocria", "models")
+    if getattr(sys, "frozen", False) and os.path.isdir(bundled):
+        os.environ.setdefault("LITEPARSE_MODEL_DIR", bundled)
+
+
 def _ocria_ready() -> bool:
     """True when LiteParse and the complete OCRia-nano model package are installed."""
     import importlib.util
+    _use_bundled_model()
     try:
         if importlib.util.find_spec("liteparse") is None:
             return False

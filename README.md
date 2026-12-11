@@ -119,9 +119,11 @@ The result is `build/bin/InterviewIQ.exe` with its `sidecar/` folder. Keep the t
 or zipping that pair gives a portable app that needs no Python on the target machine (Windows 10 or 11
 with the WebView2 runtime). The build is not code-signed, so Windows SmartScreen warns on first run.
 A packaged app keeps its data in `%LOCALAPPDATA%\InterviewIQ`. Scanned-PDF OCR is left out unless you
-build with `--with-ocr`. From source, a better engine is used first when installed: `pip install liteparse`
-then `lit models pull ocria-nano`. Its model licence limits use by organisations above US$2 million in revenue
-or funding and by services that compete with LlamaParse, so the installer does not include it.
+build with `--with-ocr`. A better engine, OCRia-nano, is used first when installed: `pip install liteparse`, then
+`lit models pull ocria-nano`. For a release build that reads scans, run `python scripts/build_sidecar.py --with-ocria`
+(adds about 100 MB). The model has its own licence: it limits use by organisations above US$2 million in revenue
+or funding and by services that compete with LlamaParse, and the limits must be passed on to users. The installer
+shows `THIRD_PARTY_NOTICES.txt` for acceptance and installs the licence beside the model.
 
 For a Windows installer, also install [NSIS](https://nsis.sourceforge.io/) and put `makensis` on PATH:
 ```powershell

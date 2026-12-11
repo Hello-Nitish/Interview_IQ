@@ -60,6 +60,19 @@ class TestDesktopWailsStack(unittest.TestCase):
         for line in recursive:
             self.assertNotIn(line.split('"')[1], ("$INSTDIR", "$LOCALAPPDATA", "$LOCALAPPDATA\\InterviewIQ"))
 
+    def test_installer_shows_and_ships_the_ocr_model_licence_notice(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "build", "windows", "installer", "project.nsi"), encoding="utf-8") as fh:
+            lines = [line.split("#")[0].strip() for line in fh]
+        self.assertIn('!insertmacro MUI_PAGE_LICENSE "..\\..\\..\\THIRD_PARTY_NOTICES.txt"', lines)
+        self.assertIn('File "..\\..\\..\\THIRD_PARTY_NOTICES.txt"', lines)
+        self.assertIn('Delete "$INSTDIR\\THIRD_PARTY_NOTICES.txt"', lines)
+        with open(os.path.join(root, "THIRD_PARTY_NOTICES.txt"), "rb") as fh:
+            notice = fh.read().decode("ascii")  # the installer's licence page must stay plain text
+        for needed in ("LlamaIndex", "huggingface.co/llamaindex/OCRia-nano", "US$2,000,000", "Competing Service",
+                       "Attachment A", "LICENSE"):
+            self.assertIn(needed, notice)
+
     def test_go_source_files_exist_and_valid(self):
         """Verify main.go, app.go, and go.mod are present with required symbols."""
         main_path = os.path.join(project_root, "main.go")

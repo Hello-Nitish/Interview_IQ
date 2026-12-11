@@ -81,6 +81,28 @@ class OcrEngineChoice(unittest.TestCase):
                 mock.patch.object(ocr, "_get_engine", side_effect=AssertionError("RapidOCR must not load")):
             self.assertEqual(ocr.ocr_pdf_pages(b"%PDF", [0]), expected)
 
+    def test_packaged_app_points_liteparse_at_its_own_model_folder(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "ocria", "models"))
+            with mock.patch.object(sys, "frozen", True, create=True), \
+                    mock.patch.object(sys, "_MEIPASS", root, create=True), \
+                    mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("LITEPARSE_MODEL_DIR", None)
+                ocr._use_bundled_model()
+                self.assertEqual(os.environ["LITEPARSE_MODEL_DIR"], os.path.join(root, "ocria", "models"))
+                os.environ["LITEPARSE_MODEL_DIR"] = "mine"      # a user's own setting wins
+                ocr._use_bundled_model()
+                self.assertEqual(os.environ["LITEPARSE_MODEL_DIR"], "mine")
+
+    def test_from_source_the_model_folder_is_left_alone(self):
+        import os
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("LITEPARSE_MODEL_DIR", None)
+            ocr._use_bundled_model()
+            self.assertNotIn("LITEPARSE_MODEL_DIR", os.environ)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,8 +11,10 @@ Read-only resources are bundled at the same relative paths the code already uses
 data/keyword_synonyms.json, data/rubrics). The database, saved sessions and audit log are not
 bundled: the shell points them at %LOCALAPPDATA%\\InterviewIQ.
 
-The optional OCR extra (RapidOCR, about 205 MB) is left out of the bundle on purpose; scans then
-get the clear "this is a scan" message. Pass --with-ocr to include it.
+The optional OCR extras are left out of the bundle by default; scans then get the clear "this is a
+scan" message. Pass --with-ocria to include LiteParse and the OCRia-nano model (about 90 MB; run
+`pip install liteparse` and `lit models pull ocria-nano` first, and read THIRD_PARTY_NOTICES.txt:
+the model has its own licence). Pass --with-ocr to include RapidOCR (about 205 MB) instead.
 """
 
 import argparse
@@ -28,6 +30,8 @@ SEP = ";" if os.name == "nt" else ":"
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--with-ocr", action="store_true", help="include RapidOCR (adds about 205 MB)")
+    ap.add_argument("--with-ocria", action="store_true",
+                    help="include LiteParse and the OCRia-nano model (about 90 MB; has its own licence)")
     ap.add_argument("--out", default=os.path.join(ROOT, "build", "bin", "sidecar"))
     args = ap.parse_args()
 
@@ -53,6 +57,13 @@ def main() -> int:
     ]
     if not args.with_ocr:
         cmd += ["--exclude-module", "rapidocr_onnxruntime", "--exclude-module", "cv2"]
+    if args.with_ocria:
+        from liteparse import models  # the model must already be pulled: `lit models pull ocria-nano`
+        package = next((m for m in models.list() if m.name == "ocria-nano" and m.complete), None)
+        if package is None:
+            sys.exit("OCRia-nano is not installed: run `pip install liteparse` and `lit models pull ocria-nano`")
+        # utils/ocr.py points LITEPARSE_MODEL_DIR at ocria/models when the app runs from this bundle.
+        cmd += ["--collect-all", "liteparse", "--add-data", f"{package.path}{SEP}ocria/models/ocria-nano"]
     cmd.append(os.path.join(ROOT, "scripts", "sidecar_entry.py"))
 
     print("Running:", " ".join(cmd[:6]), "...")
