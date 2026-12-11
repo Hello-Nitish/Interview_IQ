@@ -1,0 +1,50 @@
+InterviewIQ - third-party notices
+
+InterviewIQ itself is released under the MIT licence (file LICENSE). Some builds include
+the components below. Each is governed by its own licence, not by InterviewIQ's.
+
+------------------------------------------------------------------------------
+OCRia-nano-1.5 (text-reading model) - NOT open-source software
+------------------------------------------------------------------------------
+Licensor:  LlamaIndex, Inc.
+Model:     https://huggingface.co/llamaindex/OCRia-nano
+Licence:   OCRia-nano-1 Model License, based on the AI Pubs Open RAIL-M License v0.1 as
+           modified by LlamaIndex. The full text is installed with the model, in
+           sidecar\_internal\ocria\models\ocria-nano\LICENSE.
+Changes:   none; the model files are used as published.
+Used for:  reading scanned (image-only) PDF resumes on your own computer. Nothing is
+           uploaded for this.
+
+By installing or using this build you agree to the model licence, including its use
+restrictions (Attachment A), which apply to you and to anyone you give this software to.
+In summary, you must not use the model or its output:
+  1. in any way that breaks a law or infringes someone else's rights;
+  2. if you, your employer or the organisation you are affiliated with had more than
+     US$2,000,000 gross revenue in the prior year, or has raised more than US$2,000,000
+     in equity or debt funding in total, except for personal use or Research Purposes;
+  3. to provide, or as part of, a Competing Service (a product or service that offers
+     document parsing, OCR or extraction of text, tables, charts or fields from
+     documents and competes with LlamaIndex's products such as LlamaParse), except for
+     Research Purposes.
+The summary does not replace the licence. If it differs, the licence text governs. To
+ask LlamaIndex about wider use: https://www.llamaindex.ai/contact
+
+The licence also says that the licensor may update the model or restrict its use remotely,
+that you must pass this licence and these restrictions on to anyone you give the model to,
+and that the model is provided "as is" without warranty.
+
+------------------------------------------------------------------------------
+LiteParse 2.23.3 - Apache License 2.0
+------------------------------------------------------------------------------
+https://github.com/run-llama/liteparse   Copyright LlamaIndex, Inc.
+Runs the OCRia model. Licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).
+
+------------------------------------------------------------------------------
+ONNX Runtime 1.31.1 - MIT License
+------------------------------------------------------------------------------
+https://github.com/microsoft/onnxruntime   Copyright Microsoft Corporation.
+Downloaded with the model and shipped beside it.
+
+Other components (Python, PyInstaller, Starlette, Uvicorn, pdfminer.six, pypdfium2 and
+others) keep their own licences; their notices are in the packaged application folder.

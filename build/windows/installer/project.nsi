@@ -38,6 +38,8 @@ SetCompressor /SOLID lzma
 !define MUI_ABORTWARNING
 
 !insertmacro MUI_PAGE_WELCOME
+# The OCR model's licence has use limits that must be passed on to users: they accept them here.
+!insertmacro MUI_PAGE_LICENSE "..\..\..\THIRD_PARTY_NOTICES.txt"
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -71,6 +73,7 @@ Section
     File /r "..\..\bin\sidecar\*.*"
     SetOutPath "$INSTDIR"
     File "..\..\..\LICENSE"
+    File "..\..\..\THIRD_PARTY_NOTICES.txt"
     !insertmacro wails.files
 
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
@@ -87,6 +90,7 @@ Section "uninstall"
     RMDir /r "$INSTDIR\sidecar"
     Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
     Delete "$INSTDIR\LICENSE"
+    Delete "$INSTDIR\THIRD_PARTY_NOTICES.txt"
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
     !insertmacro wails.deleteUninstaller

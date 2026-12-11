@@ -1737,4 +1737,5 @@ Executed the complete user-mandated Multi-Agent Orchestration Framework:
 - **Requested:** add LlamaIndex's OCRia-nano-1.5. Installed `liteparse` 2.23.3 (hash matched PyPI) and pulled the model (77.6 MB, in `%LOCALAPPDATA%\liteparse`).
 - **Measured:** on 8 synthetic scans, exact words 99.8% against 28.8% for RapidOCR (which drops spaces), 1.4 s against 5.0 s a page. Synthetic pages only; real scans untested.
 - **Added:** `utils/ocr.py` tries OCRia when installed, then RapidOCR. `tests/test_ocr_engines.py`. 420 tests OK.
-- **Not done, owner's decision:** bundling it in the installer. The model licence limits use above US$2 million in revenue or funding and for services that compete with LlamaParse, and must be passed on to users.
+- **Bundled (owner decided, knowing the licence):** `build_sidecar.py --with-ocria` adds LiteParse and the model (+102 MB). The installer shows `THIRD_PARTY_NOTICES.txt` for acceptance and installs the model licence. Packaged scans read with the bundled model only (checked with the user profile hidden). Installer 167 MB, portable zip 200 MB.
+- **Licence risk to watch:** use is barred above US$2 million revenue or funding, and for a "Competing Service" (document parsing, OCR or text extraction products). InterviewIQ's resume upload could be read as the latter; ask LlamaIndex if it is offered to others.
