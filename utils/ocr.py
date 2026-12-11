@@ -1,9 +1,13 @@
 """
 utils/ocr.py
-Optional OCR for scanned (image-only) PDF pages, using RapidOCR on ONNX Runtime.
+Optional OCR for scanned (image-only) PDF pages.
 
-RapidOCR is an optional extra (requirements-ocr.txt, about 205 MB installed). When it is not
-installed, ocr_available() returns False and callers must report the scan to the user instead.
+Two engines, tried in this order:
+  1. OCRia-nano through LiteParse, when `pip install liteparse` and `lit models pull ocria-nano`
+     have been run on this computer. It keeps the spaces between words, which RapidOCR often
+     drops. The model has its own licence (use limits, share-alike); read it before bundling it.
+  2. RapidOCR on ONNX Runtime, an optional extra (requirements-ocr.txt, about 205 MB installed).
+When neither is installed, ocr_available() returns False and callers must report the scan.
 OCR text is lower-trust than a real text layer: it can miss or misread lines, so results carry
 a mean confidence and the caller labels the text as OCR.
 """
@@ -18,13 +22,48 @@ _engine = None
 _lock = threading.Lock()
 
 
-def ocr_available() -> bool:
-    """True when the optional RapidOCR extra is installed (checked without importing it)."""
+def _ocria_ready() -> bool:
+    """True when LiteParse and the complete OCRia-nano model package are installed."""
+    import importlib.util
+    try:
+        if importlib.util.find_spec("liteparse") is None:
+            return False
+        from liteparse import models
+        return any(m.name == "ocria-nano" and m.complete for m in models.list())
+    except Exception:  # a broken install means "not available", never a failed upload
+        return False
+
+
+def _rapidocr_installed() -> bool:
     import importlib.util
     try:
         return importlib.util.find_spec("rapidocr_onnxruntime") is not None
     except (ImportError, ValueError):
         return False
+
+
+def ocr_available() -> bool:
+    """True when an OCR engine is installed (checked without loading the models)."""
+    return _ocria_ready() or _rapidocr_installed()
+
+
+def _ocria_pages(file_bytes: bytes, page_indexes: List[int]) -> Dict[int, Dict[str, Any]]:
+    from liteparse import LiteParse
+
+    wanted = sorted({i for i in page_indexes if i >= 0})
+    parser = LiteParse(ocr_backend="ocria-nano", target_pages=",".join(str(i + 1) for i in wanted), quiet=True)
+    out: Dict[int, Dict[str, Any]] = {}
+    for page in parser.parse(file_bytes).pages:
+        index = page.page_num - 1
+        if index not in wanted:
+            continue
+        scores = [float(item.confidence) for item in page.text_items if item.confidence is not None]
+        out[index] = {
+            "text": page.text or "",
+            "confidence": round(sum(scores) / len(scores), 3) if scores else 0.0,
+            "boxes": len(page.text_items),
+        }
+    return out
 
 
 def _get_engine():
@@ -60,6 +99,13 @@ def _boxes_to_lines(results: List[Any]) -> List[str]:
 
 def ocr_pdf_pages(file_bytes: bytes, page_indexes: List[int]) -> Dict[int, Dict[str, Any]]:
     """OCRs the given pages. Returns {index: {"text": str, "confidence": float, "boxes": int}}."""
+    if _ocria_ready():
+        try:
+            return _ocria_pages(file_bytes, page_indexes)
+        except Exception:
+            if not _rapidocr_installed():
+                raise  # no second engine: report the failure instead of returning nothing
+
     import pypdfium2
 
     engine = _get_engine()

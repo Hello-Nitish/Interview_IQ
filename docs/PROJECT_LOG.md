@@ -1731,3 +1731,10 @@ Executed the complete user-mandated Multi-Agent Orchestration Framework:
 - **Fixed:** phone read from a year range; skill "R" read from an initial; OCR headings and names without spaces; a missing education heading; everyday words selecting the wrong rubric pack.
 - **Report:** `docs/RUBRIC_PACK_REVIEW.md`. AI review only; the packs stay drafts.
 - **Open:** real resumes; a practitioner's review of the packs; OCR word spacing.
+
+## 2026-12-12 — OCRia-nano as the first OCR engine
+
+- **Requested:** add LlamaIndex's OCRia-nano-1.5. Installed `liteparse` 2.23.3 (hash matched PyPI) and pulled the model (77.6 MB, in `%LOCALAPPDATA%\liteparse`).
+- **Measured:** on 8 synthetic scans, exact words 99.8% against 28.8% for RapidOCR (which drops spaces), 1.4 s against 5.0 s a page. Synthetic pages only; real scans untested.
+- **Added:** `utils/ocr.py` tries OCRia when installed, then RapidOCR. `tests/test_ocr_engines.py`. 420 tests OK.
+- **Not done, owner's decision:** bundling it in the installer. The model licence limits use above US$2 million in revenue or funding and for services that compete with LlamaParse, and must be passed on to users.
