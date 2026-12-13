@@ -20,7 +20,8 @@ logger = logging.getLogger(__name__)
 
 # Explicitly find project root .env and force override cached environment
 dotenv_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
-load_dotenv(dotenv_path, override=True)
+# A variable already set in the environment wins over .env.
+load_dotenv(dotenv_path, override=False)
 
 # Standardized Tier 1/2/3 Model Cascade (15 RPM / 1M TPM / 1500 RPD)
 DEFAULT_MODEL_CASCADE = [

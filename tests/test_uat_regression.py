@@ -279,10 +279,11 @@ class TestR11FitFailsafeEvidence(unittest.TestCase):
     def test_sample_resume_matches_are_evidence_based(self):
         out = self.fit._generate_failsafe_fit(self.resume, self.jd)
         statuses = [row["status"] for row in out["requirements_matrix"] if row["category"] == "Mandatory"]
-        # Sample JD has five mandatory bullets; the resume evidences three of them.
-        self.assertEqual(statuses.count("Matched"), 3)
+        # Sample JD has five mandatory bullets; the resume evidences two of them. "Power BI and
+        # Tableau" needs both unless worded as a choice, and only Tableau is on the resume.
+        self.assertEqual(statuses.count("Matched"), 2)
         self.assertEqual(out["technical_rating"]["total_mandatory_count"], 5)
-        self.assertEqual(out["technical_match_pct"], 60.0)
+        self.assertEqual(out["technical_match_pct"], 40.0)
         self.assertTrue(any(row["status"] == "Missing" and "problem-solving" in row["requirement"].lower()
                             for row in out["requirements_matrix"]))
 

@@ -1,4 +1,5 @@
 import json
+import math
 from agents.base_agent import BaseAgent
 from utils.heuristic_extractors import DEGREE_PATTERN, extract_years_of_experience, requirement_matches
 
@@ -139,6 +140,12 @@ Return a JSON object with this exact structure:
             if isinstance(res, dict):
                 if "technical_match_pct" not in res:
                     res["technical_match_pct"] = res.get("technical_rating", {}).get("strict_match_percentage", 0.0)
+                # The UI reads this figure directly, so a model's 150 or "nan" must not reach it.
+                try:
+                    pct = float(str(res["technical_match_pct"]).strip().rstrip("%"))
+                except ValueError:
+                    pct = math.nan
+                res["technical_match_pct"] = min(100.0, max(0.0, pct)) if math.isfinite(pct) else None
             return res
         except Exception as e:
             return self._generate_failsafe_fit(resume_profile, jd_profile, error_reason=str(e))

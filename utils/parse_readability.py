@@ -44,8 +44,8 @@ MONTH_YEAR = re.compile(
     r"(\b\d{1,2}/\d{4}\b)|(\b(?:" + "|".join(MONTHS) + r")\.?,?\s+\d{4}\b)", re.IGNORECASE
 )
 YEAR_RANGE = re.compile(r"\b((?:19|20)\d{2})\s*[-–—]\s*((?:19|20)\d{2}|present|current)\b", re.IGNORECASE)
-NAME_LINE = re.compile(r"^[A-Z][A-Za-z.'\-]+(?:\s+[A-Z][A-Za-z.'\-]+){1,3}$")
-NAME_LINE_CAPS = re.compile(r"^[A-Z][A-Z.'\-]+(?:\s+[A-Z][A-Z.'\-]+){1,3}$")
+# One word of a name, in any alphabet. An initial ('R') is a word too.
+NAME_WORD = re.compile(r"[^\W\d_](?:[^\W\d_]|[.'\-])*")
 NAME_STOP = {
     "resume", "curriculum", "vitae", "cv", "profile", "contact", "summary", "objective",
     "email", "phone", "linkedin", "github", "portfolio", "address", "experience", "education",
@@ -100,6 +100,13 @@ def _detect_sections(lines: List[str]) -> Dict[str, List[str]]:
     return sections
 
 
+def _looks_like_name(line: str) -> bool:
+    """Two to four capitalised words, at least one longer than an initial."""
+    words = line.split()
+    return (2 <= len(words) <= 4 and any(len(w.strip(".")) > 1 for w in words)
+            and all(w[0].isupper() and NAME_WORD.fullmatch(w) for w in words))
+
+
 def _find_name(lines: List[str]) -> Tuple[Optional[str], Optional[str]]:
     """Returns (name, problem) where problem is 'merged', 'not_found' or None."""
     # 'PriyaSharma' on the first line: the space between first and last name was lost.
@@ -115,7 +122,7 @@ def _find_name(lines: List[str]) -> Tuple[Optional[str], Optional[str]]:
             continue  # a heading such as EXPERIENCE is not a merged name
         if re.fullmatch(r"[A-Za-z]{9,}", stripped) and stripped.isupper():
             return None, "merged"
-        if NAME_LINE.fullmatch(stripped) or NAME_LINE_CAPS.fullmatch(stripped):
+        if _looks_like_name(stripped):
             return stripped, None
     return None, "not_found"
 

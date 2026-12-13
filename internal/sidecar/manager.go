@@ -16,7 +16,7 @@ import (
 
 // startupTimeout bounds how long Start waits for the sidecar's /health endpoint.
 // It is a variable so tests can exercise the timeout path quickly.
-var startupTimeout = 15 * time.Second
+var startupTimeout = 45 * time.Second // a first launch under antivirus scanning is slow
 
 // healthClient bounds each readiness probe so one hung connection cannot use up the whole wait.
 var healthClient = &http.Client{Timeout: 2 * time.Second}
@@ -207,15 +207,29 @@ func (m *Manager) Start() error {
 	cmd := exec.Command(spec.path, spec.args...)
 	cmd.Env = spec.env
 
-	// Pipe output for logging
+	// A packaged app has no console, so the engine writes to a log file beside the user's data.
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
+	var logFile *os.File
+	if spec.bundled && dataDir != "" {
+		if f, err := os.Create(filepath.Join(dataDir, "sidecar.log")); err == nil {
+			logFile, cmd.Stdout, cmd.Stderr = f, f, f
+		}
+	}
+	hideConsole(cmd)
 
-	if err := cmd.Start(); err != nil {
+	err = cmd.Start()
+	if logFile != nil {
+		_ = logFile.Close() // the child keeps its own handle
+	}
+	if err != nil {
 		return fmt.Errorf("failed to start Python sidecar: %w", err)
 	}
 	// Reap the child when it exits so it never lingers as a zombie process.
 	go func() { _ = cmd.Wait() }()
+	if err := bindToParent(cmd); err != nil {
+		log.Printf("[SidecarManager] The engine may outlive a crashed app: %v", err)
+	}
 
 	m.cmd = cmd
 	m.isRunning = true

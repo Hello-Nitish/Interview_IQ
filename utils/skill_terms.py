@@ -44,4 +44,9 @@ CASE_SENSITIVE = {
     "Go": r"(?<![" + _EDGE + r"])(?:Go|Golang|golang)(?![" + _EDGE + r"])",
     "R": r"(?<![" + _EDGE + r"])R(?![" + _EDGE + r"])",
     "C": r"(?<![" + _EDGE + r"])C(?![" + _EDGE + r"])",
+    # 'ability to excel' and 'excel at' are the verb, not the spreadsheet.
+    "Excel": r"(?i)(?<![\w-])(?<!\bto )(?<!\bwill )(?<!\bcan )(?<!\bwho )(?<!\byou )"
+             r"excel(?![\w-])(?!\s+(?:at|under)\b)",
+    # The dot is part of the name: 'net promoter score' is not .NET.
+    ".NET": r"(?i)(?:(?<!\w)|(?<=asp)|(?<=ado)|(?<=vb))\.net(?!\w)|\bdot ?net\b",
 }

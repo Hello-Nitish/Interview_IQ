@@ -194,6 +194,8 @@ class CurriculumResourceLibrary:
         # 3. Whole-word alias match (sorted by length descending for specificity)
         sorted_aliases = sorted(cls.ALIASES.items(), key=lambda x: len(x[0]), reverse=True)
         for alias, canonical in sorted_aliases:
+            if alias == "star" and "star schema" in cleaned:
+                continue  # a data warehouse design, not the STAR interview method
             # Whole alias appears as complete word(s) in cleaned topic
             if re.search(r"\b" + re.escape(alias) + r"\b", cleaned):
                 return canonical
@@ -225,6 +227,8 @@ class CurriculumResourceLibrary:
         for db_key, resources in cls.RESOURCE_DB.items():
             db_words = set(db_key.split())
             topic_words = set(str(topic).lower().split())
+            if "schema" in topic_words:
+                topic_words.discard("star")
             if db_words.intersection(topic_words):
                 return resources
 
