@@ -362,6 +362,8 @@ Return a valid JSON object with:
         # Robust Failsafe
         return {
             "canonical_name": company_name,
+            "is_generic": True,
+            "is_generic": True,
             "tier": "Enterprise Digital Transformation Leader",
             "culture_motto": f"Driving Excellence and Innovation at {company_name}",
             "evaluation_framework": f"{company_name} Core Competency & Behavioral Alignment Model",
@@ -423,6 +425,8 @@ Return a valid JSON object with:
 
         intel_probes = company_intel.get("authentic_behavioral_probes", [])
         company_name = company_intel.get("canonical_name", "Target Company")
+        if company_intel.get("is_generic"):
+            company_name = "General"   # stock principles must not be presented as the firm's own
         
         behavioral_list = question_bank.setdefault("behavioral_questions", [])
         

@@ -53,13 +53,10 @@ class DomainVocabularyCorrector:
         "missy": "MECE",
         "macey": "MECE",
         "me c": "MECE",
-        "me see": "MECE",
         "m e c e": "MECE",
         "ebita": "EBITDA",
         "ebit dah": "EBITDA",
         "ebit da": "EBITDA",
-        "a bit the": "EBITDA",
-        "a bit da": "EBITDA",
         "e b i t d a": "EBITDA",
         "piano": "P&L",
         "p and l": "P&L",
@@ -174,6 +171,16 @@ class DomainVocabularyCorrector:
         "k p m g": "KPMG"
     }
 
+    # These are also ordinary words or names, so they are replaced only before a word that
+    # makes the business meaning clear.
+    CONTEXT_REQUIRED: Dict[str, str] = {
+        "macy": r"framework|principle|structure",
+        "missy": r"framework|principle|structure",
+        "macey": r"framework|principle|structure",
+        "piano": r"margins?|statement|responsibility|ownership",
+        "pass": r"platform|providers?|offerings?",
+    }
+
     # Known 2, 3, and 4 letter acronyms for whitespace collapse
     VALID_SPELLED_ACRONYMS: Dict[str, str] = {
         "k p i": "KPI",
@@ -211,7 +218,9 @@ class DomainVocabularyCorrector:
             replacement = cls.PHONETIC_CONFUSION_MAP[phrase]
             # Whole word boundary matching
             escaped = re.escape(phrase)
-            pattern = re.compile(rf"\b{escaped}\b", re.IGNORECASE)
+            context = cls.CONTEXT_REQUIRED.get(phrase)
+            follow = rf"(?=\s+(?:{context})\b)" if context else ""
+            pattern = re.compile(rf"\b{escaped}\b{follow}", re.IGNORECASE)
             cls._COMPILED_PATTERNS.append((pattern, replacement))
 
     @classmethod

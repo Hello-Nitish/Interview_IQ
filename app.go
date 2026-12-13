@@ -15,6 +15,7 @@ import (
 type App struct {
 	ctx            context.Context
 	sidecarManager *sidecar.Manager
+	startErr       error
 }
 
 // NewApp creates a new App application struct
@@ -29,8 +30,23 @@ func NewApp() *App {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	if err := a.sidecarManager.Start(); err != nil {
+		a.startErr = err
 		runtime.LogErrorf(ctx, "Failed to start Python DirectML sidecar: %s", err)
 	}
+}
+
+// domReady tells the user when the engine did not start. Without this the window looked
+// normal and every analysis failed.
+func (a *App) domReady(ctx context.Context) {
+	if a.startErr == nil {
+		return
+	}
+	_, _ = runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
+		Type:  runtime.ErrorDialog,
+		Title: "InterviewIQ could not start its analysis engine",
+		Message: fmt.Sprintf("Close the app and open it again. If this repeats, check that antivirus "+
+			"software is not blocking sidecar.exe.\n\nDetails: %s", a.startErr),
+	})
 }
 
 // shutdown is called at application termination

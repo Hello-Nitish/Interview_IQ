@@ -22,6 +22,7 @@ class DatabaseManager:
         conn = sqlite3.connect(cls.DB_PATH, timeout=15.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA secure_delete = ON;")
         conn.execute("PRAGMA journal_mode = WAL;")
         conn.execute("PRAGMA synchronous = NORMAL;")
         conn.execute("PRAGMA cache_size = -64000;")
@@ -33,6 +34,18 @@ class DatabaseManager:
         except Exception:
             conn.rollback()
             raise
+        finally:
+            conn.close()
+
+    @classmethod
+    def compact(cls):
+        """Rewrites the database file and empties the write-ahead log, after a delete-all."""
+        conn = sqlite3.connect(cls.DB_PATH, timeout=15.0, isolation_level=None)
+        try:
+            conn.execute("VACUUM")
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except sqlite3.OperationalError:
+            pass  # another connection is busy; the rows are already deleted
         finally:
             conn.close()
 

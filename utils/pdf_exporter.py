@@ -1,4 +1,6 @@
 import io
+import os
+import re
 from datetime import datetime
 from typing import Dict, Any
 
@@ -9,6 +11,9 @@ from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
 )
 from reportlab.pdfgen import canvas
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+from reportlab.pdfbase.ttfonts import TTFont
 from xml.sax.saxutils import escape as _xml_escape
 
 
@@ -19,10 +24,58 @@ def _pct_cell(label: str, value, caption: str) -> str:
             + _esc(shown) + "</b></font><br/><font size=7 color='#475569'>" + _esc(caption) + "</font>")
 
 
-def _esc(value) -> str:
+_FONT_DIRS = (os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"), "/usr/share/fonts/truetype/dejavu")
+_font_cache: Dict[str, Any] = {}
+# Runs of characters the built-in PDF fonts have no glyphs for.
+_UNSUPPORTED = re.compile("[^\x00-\x7f\xa0-\xff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u2026\u20ac\u2122]+")
+
+
+def _font_for(char: str):
+    """A font that can draw this character, or None. Fonts come from the computer, none are shipped."""
+    code = ord(char)
+    if 0x3000 <= code <= 0x9FFF or 0xFF00 <= code <= 0xFFEF:
+        key, files = "STSong-Light", ()                      # Chinese and Japanese, built into ReportLab
+    elif 0xAC00 <= code <= 0xD7AF:
+        key, files = "HYSMyeongJo-Medium", ()                # Korean, built into ReportLab
+    elif 0x0900 <= code <= 0x0DFF:
+        key, files = "IQIndic", ("Nirmala.ttc", "Nirmala.ttf")
+    else:
+        key, files = "IQUnicode", ("arial.ttf", "DejaVuSans.ttf")
+    if key not in _font_cache:
+        _font_cache[key] = None
+        if not files:
+            pdfmetrics.registerFont(UnicodeCIDFont(key))
+            _font_cache[key] = key
+        for path in (os.path.join(d, f) for d in _FONT_DIRS for f in files):
+            if os.path.exists(path):
+                pdfmetrics.registerFont(TTFont(key, path))
+                _font_cache[key] = key
+                break
+    return _font_cache[key]
+
+
+def _with_fonts(match) -> str:
+    out, run, current = [], "", None
+    for char in match.group(0) + "\0":
+        font = None if char == "\0" else _font_for(char)
+        if run and (font != current or char == "\0"):
+            out.append(f"<font name='{current}'>{run}</font>" if current else run)
+            run = ""
+        current = font
+        run += "" if char == "\0" else char
+    return "".join(out)
+
+
+def _esc(value, limit: int = 1500) -> str:
     """Escapes text for ReportLab paragraph markup, so values such as 'R&D <Ops>' print as written
-    and text from a resume or an LLM cannot inject markup (fonts, links) into the PDF."""
-    return _xml_escape("" if value is None else str(value))
+    and text from a resume or an LLM cannot inject markup (fonts, links) into the PDF.
+
+    Very long values are cut: one table cell taller than a page aborted the whole export.
+    """
+    text = "" if value is None else str(value)
+    if len(text) > limit:
+        text = text[:limit].rstrip() + " [...]"
+    return _UNSUPPORTED.sub(_with_fonts, _xml_escape(text))
 
 class NumberedCanvas(canvas.Canvas):
     """Two-pass canvas to dynamically compute and print total page numbers in footer."""
@@ -235,7 +288,7 @@ class PDFDossierExporter:
                 Paragraph("<b>Audit Status:</b> Verified Multi-Agent Output", body_style),
             ]
         ]
-        meta_table = Table(meta_data, colWidths=[180, 210, 140])
+        meta_table = Table(meta_data, colWidths=[180, 210, 140], splitInRow=1)
         meta_table.setStyle(TableStyle([
             ('BACKGROUND', (0,0), (-1,-1), colors.HexColor("#F1F5F9")),
             ('BOX', (0,0), (-1,-1), 1, colors.HexColor("#CBD5E1")),
@@ -301,7 +354,7 @@ class PDFDossierExporter:
                           f"<b>Alternative Role Routing Recommendation:</b> {_esc(alt_role)}", body_style)
             ]
         ]
-        dec_table = Table(dec_box_data, colWidths=[530])
+        dec_table = Table(dec_box_data, colWidths=[530], splitInRow=1)
         dec_table.setStyle(TableStyle([
             ('BACKGROUND', (0,0), (-1,-1), colors.HexColor("#FFFFFF")),
             ('BOX', (0,0), (-1,-1), 1.5, dec_color),
@@ -353,7 +406,7 @@ class PDFDossierExporter:
             ])
 
         if len(req_rows) > 1:
-            req_table = Table(req_rows, colWidths=[130, 65, 260, 75])
+            req_table = Table(req_rows, colWidths=[130, 65, 260, 75], splitInRow=1)
             req_table.setStyle(TableStyle([
                 ('BACKGROUND', (0,0), (-1,0), colors.HexColor("#E2E8F0")),
                 ('BOX', (0,0), (-1,-1), 1, colors.HexColor("#CBD5E1")),
@@ -409,7 +462,7 @@ class PDFDossierExporter:
                         Paragraph(f"<b>{_esc(mastery)}</b>", mastery_color),
                     ])
                 
-                acc_table = Table(acc_rows, colWidths=[200, 50, 50, 80, 150])
+                acc_table = Table(acc_rows, colWidths=[200, 50, 50, 80, 150], splitInRow=1)
                 acc_table.setStyle(TableStyle([
                     ('BACKGROUND', (0,0), (-1,0), colors.HexColor("#E2E8F0")),
                     ('BOX', (0,0), (-1,-1), 1, colors.HexColor("#CBD5E1")),
@@ -462,7 +515,7 @@ class PDFDossierExporter:
             elements.append(Spacer(1, 4))
             for dw in dual_weaknesses[:5]:
                 t_name = dw.get("topic") or dw.get("topic_name") or "Technical Topic"
-                rec = dw.get("recommendation") or "Review fundamental architectural principles and solve targeted case scenarios."
+                rec = dw.get("recommendation") or dw.get("evidence") or "Review fundamental architectural principles and solve targeted case scenarios."
                 elements.append(Paragraph(f"• <b>{_esc(t_name)}:</b> {_esc(rec)}", body_style))
             elements.append(Spacer(1, 8))
 
@@ -470,9 +523,11 @@ class PDFDossierExporter:
         if study_plan:
             elements.append(Paragraph("<b>Prioritized 48-Hour Tactical Roadmap:</b>", section_h2))
             for idx, step in enumerate(study_plan[:4], 1):
-                timeframe = step.get("timeframe") or f"Block {idx}"
-                action = step.get("action_item") or step.get("action") or step.get("task") or "Targeted revision."
-                exercise = step.get("practice_exercise") or step.get("exercise") or "Solve practical exercises."
+                timeframe = step.get("timeframe") or step.get("time_allocation") or f"Block {idx}"
+                action = (step.get("action_item") or step.get("action") or step.get("task")
+                          or step.get("recommended_action") or "Targeted revision.")
+                exercise = (step.get("practice_exercise") or step.get("exercise") or step.get("concept_to_revise")
+                            or "Solve practical exercises.")
                 elements.append(Paragraph(f"<b>[{_esc(timeframe)}]</b> {_esc(action)} — <i>Exercise:</i> {_esc(exercise)}", body_style))
                 elements.append(Spacer(1, 3))
         else:
@@ -614,7 +669,7 @@ class PDFDossierExporter:
                 Paragraph("<b>Audit Status:</b> Verified Strategic Fit Analysis", body_style),
             ]
         ]
-        meta_table = Table(meta_data, colWidths=[180, 200, 150])
+        meta_table = Table(meta_data, colWidths=[180, 200, 150], splitInRow=1)
         meta_table.setStyle(TableStyle([
             ('BACKGROUND', (0,0), (-1,-1), colors.HexColor("#F1F5F9")),
             ('BOX', (0,0), (-1,-1), 1, colors.HexColor("#CBD5E1")),
@@ -680,7 +735,7 @@ class PDFDossierExporter:
                           f"<b>Alternative Role Routing Recommendation:</b> {_esc(alt_role)}", body_style)
             ]
         ]
-        dec_table = Table(dec_box_data, colWidths=[530])
+        dec_table = Table(dec_box_data, colWidths=[530], splitInRow=1)
         dec_table.setStyle(TableStyle([
             ('BACKGROUND', (0,0), (-1,-1), colors.HexColor("#FFFFFF")),
             ('BOX', (0,0), (-1,-1), 1.5, dec_color),
@@ -732,7 +787,7 @@ class PDFDossierExporter:
             ])
 
         if len(req_rows) > 1:
-            req_table = Table(req_rows, colWidths=[130, 65, 260, 75])
+            req_table = Table(req_rows, colWidths=[130, 65, 260, 75], splitInRow=1)
             req_table.setStyle(TableStyle([
                 ('BACKGROUND', (0,0), (-1,0), colors.HexColor("#E2E8F0")),
                 ('BOX', (0,0), (-1,-1), 1, colors.HexColor("#CBD5E1")),
@@ -753,7 +808,7 @@ class PDFDossierExporter:
         # -------------------------------------------------------------------------
         elements.append(Paragraph("3. Executive Strategic Narrative", section_h1))
         narrative = fit_data.get("strategic_narrative") or "The candidate demonstrates foundational technical and analytical capabilities aligned with the target profile. Structured preparation and project reinforcement are recommended to maximize placement performance."
-        elements.append(Paragraph(_esc(narrative), body_style))
+        elements.append(Paragraph(_esc(narrative, 8000), body_style))
         elements.append(Spacer(1, 14))
 
         # -------------------------------------------------------------------------

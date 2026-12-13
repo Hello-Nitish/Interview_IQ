@@ -11,6 +11,8 @@ failsafe runs when no API key/quota is available, so its output is shown to real
 import re
 from typing import Dict, List, Optional, Tuple
 
+from utils.skill_terms import CASE_SENSITIVE
+
 BULLET_PREFIX = re.compile(r"^\s*(?:[-*•·>]+|\d+[.)])\s*")
 # A markdown heading needs a space after the hashes; "#1 ranked" and "#A" are plain text.
 MARKDOWN_HEADING = re.compile(r"^\s*#{1,6}\s+")
@@ -28,8 +30,9 @@ SECTION_HEADINGS = {
     "achievements": ("achievements", "awards", "accomplishments", "honours", "honors"),
 }
 DEGREE_PATTERN = re.compile(
-    r"\b(MBA|PGDM|M\.?\s?Tech|B\.?\s?Tech|B\.?\s?E\.?|B\.?\s?Sc|M\.?\s?Sc|BBA|B\.?\s?Com|M\.?\s?Com|"
-    r"Bachelor|Master|Ph\.?\s?D|Diploma|High School|Secondary|Senior Secondary|Class XII|Class X)\b",
+    # 'BE' must be capitals or dotted, or the word 'be' reads as a degree.
+    r"\b(MBA|PGDM|M\.?\s?Tech|B\.?\s?Tech|B\.\s?E\.?|(?-i:B\s?E)|B\.?\s?Sc|M\.?\s?Sc|BBA|B\.?\s?Com|M\.?\s?Com|"
+    r"Bachelor|(?<!scrum[ -])Master|Ph\.?\s?D|Diploma|High School|Secondary|Senior Secondary|Class XII|Class X)\b",
     re.IGNORECASE,
 )
 INSTITUTION_PATTERN = re.compile(r"\b(School|University|College|Institute|Academy|Board)\b", re.IGNORECASE)
@@ -44,7 +47,8 @@ PHONE_PATTERN = re.compile(r"(?<!\d)(\+?\d[\d\s\-()]{8,}\d)(?!\d)")
 YEAR_RANGE_ONLY = re.compile(r"(19|20)\d{2}\s*-\s*(19|20)\d{2}")
 LINKEDIN_PATTERN = re.compile(r"(?:https?://)?(?:www\.)?linkedin\.com/[\w\-/]+", re.IGNORECASE)
 GITHUB_PATTERN = re.compile(r"(?:https?://)?(?:www\.)?github\.com/[\w\-/]+", re.IGNORECASE)
-YEARS_PATTERN = re.compile(r"(\d{1,2})\s*\+?\s*(?:years|yrs|year)\b", re.IGNORECASE)
+# '22 year old' is an age, not experience.
+YEARS_PATTERN = re.compile(r"(\d{1,2})\s*\+?\s*(?:years|yrs|year)\b(?![\s-]*old\b)", re.IGNORECASE)
 NAME_STOP_WORDS = ("resume", "curriculum", "vitae", "cv", "profile", "contact", "summary",
                    "objective", "email", "phone", "linkedin", "github", "portfolio", "address")
 
@@ -67,12 +71,19 @@ def _tokens(text: str) -> List[str]:
     return re.findall(r"[a-z0-9+#]+", (text or "").lower())
 
 
+# Skills that are also ordinary words are matched by their own pattern (see utils/skill_terms.py).
+_WORD_LIKE_SKILLS = {"go": "Go", "golang": "Go", "excel": "Excel", ".net": ".NET"}
+
+
 def skill_in_text(skill: str, text: str) -> bool:
     """Whole-token match. Single-character skills (e.g. 'R') only match an exact token."""
     skill_tokens = _tokens(skill)
     if not skill_tokens:
         return False
     name = skill.strip()
+    word_like = _WORD_LIKE_SKILLS.get(name.lower())
+    if word_like:
+        return re.search(CASE_SENSITIVE[word_like], text or "") is not None
     if len(name) == 1 and name.isalpha():
         # A one-letter language must not be read from an initial ('R. Iyer') or from 'R&D'.
         pattern = r"(?<![\w&+#'.-])" + name.upper() + r"(?![\w&+#'-]|\.[ \t]*[A-Z])"
@@ -82,8 +93,52 @@ def skill_in_text(skill: str, text: str) -> bool:
     return any(text_tokens[i:i + n] == skill_tokens for i in range(len(text_tokens) - n + 1))
 
 
+# A requirement worded like this is met by any one of the skills it names.
+ALTERNATIVES = re.compile(r"\bor\b|\bsuch as\b|\be\.g\b|\blike\b|\b(?:any|one) of\b|\s/\s", re.IGNORECASE)
+PROFICIENCY = re.compile(r"basic|beginner|intermediate|advanced|expert|proficient|familiar|\d", re.IGNORECASE)
+
+
+def _expand_skills(skills: List[str]) -> List[str]:
+    """'AWS (EC2, S3, Lambda)' also lists AWS, EC2, S3 and Lambda. '(basic)' is not a skill."""
+    out: List[str] = []
+    for skill in skills:
+        out.append(skill)
+        listed = re.fullmatch(r"\s*([^()]+?)\s*\(([^()]*)\)\s*", skill or "")
+        if listed:
+            parts = [listed.group(1)] + re.split(r"[,;/]", listed.group(2))
+            out.extend(p.strip() for p in parts if p.strip() and not PROFICIENCY.search(p))
+    return out
+
+
 def requirement_matches(requirement: str, skills: List[str]) -> bool:
-    """True when a candidate skill and a JD requirement share a whole-token phrase."""
+    """
+    True when the candidate's skills show the requirement. A requirement that names several known
+    skills needs all of them, unless it is worded as a choice ('Go or Python', 'such as').
+    """
+    # Imported here: keyword_coverage imports this module.
+    from utils import keyword_coverage as kc
+
+    mapping = kc.load_synonym_map()
+    skills = _expand_skills(skills)
+    terms = kc._terms_in_requirement(requirement, kc._vocabulary(mapping), mapping)
+    if len(terms) > 1 and not ALTERNATIVES.search(requirement):
+        return all(_one_skill_matches(term, skills, mapping) for term, _ in terms)
+    return _one_skill_matches(requirement, skills, mapping)
+
+
+def _same_by_synonym(requirement: str, skill: str, mapping) -> bool:
+    """True when the two only meet through a synonym: 'Postgres' and 'PostgreSQL'."""
+    from utils import keyword_coverage as kc
+
+    if skill.strip().lower() in _WORD_LIKE_SKILLS or len(skill.strip()) < 2:
+        return False
+    req, have = (kc._canonical(kc._tokens(t), mapping) for t in (requirement, skill))
+    changed = any(kc._canonical(kc._tokens(t), mapping) != kc._canonical(kc._tokens(t), {})
+                  for t in (requirement, skill))
+    return changed and kc._contains(req, have)
+
+
+def _one_skill_matches(requirement: str, skills: List[str], mapping) -> bool:
     req_tokens = _tokens(requirement)
     if not req_tokens:
         return False
@@ -91,13 +146,11 @@ def requirement_matches(requirement: str, skills: List[str]) -> bool:
         skill_tokens = _tokens(skill)
         if not skill_tokens:
             continue
-        if len(skill_tokens) == 1 and len(skill_tokens[0]) < 2:
-            if skill_tokens[0] in req_tokens:
-                return True
-            continue
         if skill_in_text(skill, requirement):
             return True
         if skill_in_text(requirement, skill) and len(req_tokens) <= 3:
+            return True
+        if _same_by_synonym(requirement, skill, mapping):
             return True
     return False
 
@@ -133,7 +186,8 @@ def extract_name(lines: List[str]) -> Optional[str]:
         if any(word in line.lower() for word in NAME_STOP_WORDS):
             continue
         tokens = line.split()
-        if 2 <= len(tokens) <= 4 and all(re.fullmatch(r"[A-Za-z][A-Za-z.'-]*", t) for t in tokens):
+        # Any alphabet's letters, so 'José García' is a name.
+        if 2 <= len(tokens) <= 4 and all(re.fullmatch(r"[^\W\d_](?:[^\W\d_]|[.'-])*", t) for t in tokens):
             return line.title() if line.isupper() else line
     # A scan read by OCR can join the two names on the first line: 'MeeraNair'.
     joined = re.fullmatch(r"([A-Z][a-z]{2,})([A-Z][a-z]{2,})", lines[0].strip()) if lines else None
@@ -340,14 +394,21 @@ def extract_listed_skills(section_lines: List[str]) -> List[str]:
     return items
 
 
+# A bare noun ('Requirements', 'Plus') is a label only when the line ends there or a ':' or '-'
+# follows, so 'Requirements gathering' and 'Plus, we offer lunch' are not labels.
+_LABEL_END = r"(?:\s*(?:and|&)\s*(?:skills?|qualifications?|requirements?))?(?:\s*\([^)]*\))?\s*(?:[:\-\u2013]|$)"
 MANDATORY_LABEL = re.compile(
-    r"^\s*(?:mandatory|required|requirements?|must[- ]have|minimum qualifications|qualifications?|"
-    r"what you(?: will)? need)\s*(?:skills?|qualifications?)?\s*[:\-]?\s*(.*)$", re.IGNORECASE)
+    r"^\s*(?:(?:mandatory|must[- ]haves?|what you(?:['\u2019]ll| will)? need|"
+    r"required\s+(?:skills?|qualifications?|experience)|skills\s+required)\s*(?:skills?|qualifications?)?"
+    r"\s*[:\-\u2013]?"
+    r"|(?:required|requirements?|(?:minimum |basic )?qualifications?|(?:technical|key) skills)" + _LABEL_END +
+    r")\s*(.*)$", re.IGNORECASE)
 PREFERRED_LABEL = re.compile(
-    r"^\s*(?:preferred|nice[- ]to[- ]have|good[- ]to[- ]have|desirable|bonus|plus)\s*"
-    r"(?:skills?|qualifications?|requirements?)?\s*[:\-]?\s*(.*)$", re.IGNORECASE)
+    r"^\s*(?:(?:preferred|nice[- ]to[- ]have|good[- ]to[- ]have|desirable|bonus points if(?: you)?)\s*"
+    r"(?:skills?|qualifications?|requirements?)?\s*[:\-\u2013]?"
+    r"|(?:bonus(?: points| skills?)?|plus)" + _LABEL_END + r")\s*(.*)$", re.IGNORECASE)
 OTHER_JD_HEADING = re.compile(
-    r"^\s*(?:responsibilities|key responsibilities|about|culture|benefits|location|company|overview|"
+    r"^\s*(?:perks|duties|why join|what you(?:['\u2019]ll| will) do|responsibilities|key responsibilities|about|culture|benefits|location|company|overview|"
     r"what we offer|who we are|role summary|job description|about the role|compensation|salary)\b",
     re.IGNORECASE)
 LEADING_CONNECTOR = re.compile(r"^(?:plus|and|or|as well as|including)\s+", re.IGNORECASE)

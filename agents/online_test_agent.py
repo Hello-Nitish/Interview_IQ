@@ -1,7 +1,9 @@
 import json
 import random
+import re
 from typing import Any
 from agents.base_agent import BaseAgent
+from agents.offline_exam import SCENARIOS
 
 class OnlineTestAgent(BaseAgent):
     def __init__(self, api_key: str = None):
@@ -219,6 +221,10 @@ Return strict JSON:
             q_id = str(raw_id)
             topic = q.get("topic", "General Technical")
             correct_opt = str(q.get("correct_option", "A")).strip().upper()
+            # A model may write 'A) text', '(a)' or 'Option A'. Prose starting with 'A' is left alone.
+            letter = re.match(r"(?:OPTION\s*)?\(?([A-D])\s*(?:[).:\]]|-|$)", correct_opt)
+            if letter:
+                correct_opt = letter.group(1)
 
             user_opt = candidate_answers.get(raw_id)
             if user_opt is None:
@@ -301,8 +307,7 @@ Return strict JSON:
 
     def _generate_failsafe_test(self, topic_checklist: list, jd_profile: dict = None, num_questions: int = 30, error_reason: str = "") -> dict:
         """
-        Failsafe generator creating 30 advanced, realistic multiple-choice questions
-        distributed across the JD topic checklist.
+        Offline generator: 30 distinct working-judgement questions labelled with the JD topics.
         """
         if isinstance(jd_profile, str):
             role_title = jd_profile
@@ -314,80 +319,39 @@ Return strict JSON:
         questions = []
         weighted_topics = []
         if topic_checklist:
-            for t in topic_checklist:
+            # Every topic gets one question before any gets a second, highest weight first.
+            extra_topics = []
+            for t in sorted(topic_checklist, key=lambda t: -float(t.get("weight", 1.0))):
                 t_name = t.get("topic") or t.get("topic_name") or "Domain"
                 w = float(t.get("weight", 1.0))
                 # Repeat by weight so weak / gap topics (weight 2.0 - 2.5) are sampled much more
                 reps = max(1, int(round(w * 2)))
-                weighted_topics.extend([t_name] * reps)
+                weighted_topics.append(t_name)
+                extra_topics.extend([t_name] * (reps - 1))
+            weighted_topics.extend(extra_topics)
         if not weighted_topics:
-            weighted_topics = [
-                "Financial Statement Analysis", "Risk Assessment & Mitigation",
-                "Advanced Excel & Data Modeling", "SQL & Relational Analytics",
-                "Valuation & Forecasting", "Product Lifecycle Management"
-            ]
-
-        templates = [
-            (
-                "When evaluating {topic} under sudden market liquidity contraction, which of the following actions maintains operational continuity with minimal solvency drag?",
-                "Prioritizing cash preservation via dynamic working capital sweeps and extending non-essential payables within covenant boundaries.",
-                "Immediately drawing down 100% of revolving credit lines regardless of undrawn commitment fees.",
-                "Liquidating core capital equipment at auction to recognize instantaneous non-operating revenue.",
-                "Freezing customer invoicing to prevent bad-debt write-offs on current period balance sheet.",
-                "A",
-                "Working capital optimization and dynamic cash sweeps protect liquidity without triggering covenant violations or penal interest."
-            ),
-            (
-                "In an enterprise implementation involving {topic}, a data discrepancy of 4.8% is detected between the core operational pipeline and reporting views. What is the most rigorous first step?",
-                "Execute reconciliation at the transactional ledger grain to isolate pipeline ingestion drops versus downstream transformations.",
-                "Apply an arbitrary 4.8% adjustment coefficient across summary reports to reconcile totals.",
-                "Drop the delta records to ensure statistical distributions match historical norms.",
-                "Assume the variance is attributable to round-off error and proceed without audit tracing.",
-                "A",
-                "Audit trail integrity mandates reconciling at the source transaction grain rather than masking variances downstream."
-            ),
-            (
-                "Which architectural or methodological approach to {topic} best balances real-time decision throughput with governance constraints?",
-                "Modular service decoupling paired with asynchronous event queues and strict schema validation.",
-                "Monolithic synchronous execution with direct unindexed queries to the primary transactional store.",
-                "Client-side caching with zero server-side state synchronization or access control.",
-                "Batch processing executed exclusively once weekly during non-business hours.",
-                "A",
-                "Event-driven asynchronous decoupling provides horizontal elasticity while preserving strict schema integrity."
-            ),
-            (
-                "Suppose a stakeholder challenges your analytical model on {topic}, asserting that the sensitivity parameters understate downside risk. How do you defend or adjust the framework?",
-                "Run a Monte Carlo simulation isolating tail-risk probabilities (VaR 99%) and document the parameter sensitivity elasticities.",
-                "Concede immediately and double all risk parameters without empirical backtesting.",
-                "Dismiss the critique on the grounds that baseline scenario averages already reflect normal distributions.",
-                "Remove sensitive variables from the presentation slides to avoid contentious discussions.",
-                "A",
-                "Robust analytical defense requires parametric stress-testing and empirical tail-risk distribution modeling (Monte Carlo)."
-            )
-        ]
+            weighted_topics = ["General working judgement"]
 
         for i in range(1, num_questions + 1):
             topic = weighted_topics[(i - 1) % len(weighted_topics)]
-            q_tmpl, opt_a, opt_b, opt_c, opt_d, correct_opt, expl = templates[(i - 1) % len(templates)]
-            
-            # Shuffle options slightly across questions for variety
-            opts = {"A": opt_a, "B": opt_b, "C": opt_c, "D": opt_d}
-            if i % 3 == 1:
-                opts = {"A": opt_b, "B": opt_a, "C": opt_c, "D": opt_d}
-                correct_opt = "B"
-            elif i % 3 == 2:
-                opts = {"A": opt_c, "B": opt_d, "C": opt_a, "D": opt_b}
-                correct_opt = "C"
+            scenario, correct, wrong, explanation = SCENARIOS[(i - 1) % len(SCENARIOS)]
 
+            # Seeded by role and position: the same exam is rebuilt identically, but the
+            # answer letter follows no pattern a candidate could learn.
+            choices = [correct, *wrong]
+            random.Random(f"{role_title}|{i}").shuffle(choices)
+            opts = dict(zip("ABCD", choices))
+
+            text = f"{topic}: {scenario}"
             questions.append({
                 "question_id": i,
                 "topic": topic,
-                "difficulty": "Advanced",
-                "question": q_tmpl.format(topic=topic),
-                "question_text": q_tmpl.format(topic=topic),
+                "difficulty": "Intermediate",
+                "question": text,
+                "question_text": text,
                 "options": opts,
-                "correct_option": correct_opt,
-                "explanation": expl
+                "correct_option": "ABCD"[choices.index(correct)],
+                "explanation": explanation
             })
 
         return {

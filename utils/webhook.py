@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import ipaddress
 import json
 import socket
@@ -34,6 +35,13 @@ class WebhookError(Exception):
 
 
 def validate_url(url: str) -> str:
+    try:
+        return _validate(url)
+    except ValueError:  # bad brackets, port out of range, host label too long
+        raise WebhookError("That is not a valid webhook URL.")
+
+
+def _validate(url: str) -> str:
     parts = urlsplit((url or "").strip())
     host = (parts.hostname or "").lower()
     if parts.scheme not in ("https", "http") or not host:
@@ -119,7 +127,7 @@ def send(payload: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
             status = resp.status
     except urllib.error.HTTPError as e:
         status = e.code
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, http.client.HTTPException) as e:
         audit("webhook_failed", host=host, session_id=session_id, error=type(e).__name__)
         raise WebhookError(f"Could not reach the webhook ({type(e).__name__}).")
     audit("webhook_sent", host=host, session_id=session_id, status=status, bytes=len(body))
