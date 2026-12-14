@@ -349,9 +349,15 @@ def extract_jd_company(lines: List[str], default: str) -> str:
         if match:
             return match.group(1).strip().rstrip(".")
     for line in lines[:3]:
-        pair = split_title_line(line) if len(line) <= 80 else None
+        plain = re.sub(r"[*_`#]+", "", line).strip()   # '**GlobalTech Solutions — Bengaluru**'
+        pair = split_title_line(plain) if len(plain) <= 80 else None
         if pair:
             return pair[0]
+        # 'Company — Location' under the title: the part before the dash is the firm, unless it
+        # reads as a job title.
+        parts = re.split(r"\s[\u2014\u2013|\u00b7]\s", plain, maxsplit=1)
+        if len(parts) == 2 and 1 <= len(parts[0].split()) <= 6 and not _has_title_word(parts[0]):
+            return parts[0].strip(" .:")
     return default
 
 

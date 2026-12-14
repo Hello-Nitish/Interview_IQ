@@ -205,3 +205,16 @@ class TestDeadCodeAndConfiguration(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompanyNameTests(unittest.TestCase):
+    def test_company_under_a_markdown_title_is_read(self):
+        from utils.heuristic_extractors import extract_jd_company
+        lines = ["# Senior Distributed Systems Engineer", "**GlobalTech Solutions — Bengaluru / Remote**",
+                 "", "## Requirements", "- 3+ years experience"]
+        self.assertEqual(extract_jd_company(lines, "Target Enterprise"), "GlobalTech Solutions")
+
+    def test_a_job_title_before_a_dash_is_not_a_company(self):
+        from utils.heuristic_extractors import extract_jd_company
+        self.assertEqual(extract_jd_company(["Senior Engineer — Remote", "Build things"], "Target Enterprise"),
+                         "Target Enterprise")
