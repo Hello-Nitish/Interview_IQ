@@ -38,8 +38,8 @@ SetCompressor /SOLID lzma
 !define MUI_ABORTWARNING
 
 !insertmacro MUI_PAGE_WELCOME
-# The OCR model's licence has use limits that must be passed on to users: they accept them here.
-!insertmacro MUI_PAGE_LICENSE "..\..\..\THIRD_PARTY_NOTICES.txt"
+# The OCR model's licence and notices are installed beside the model (no licence page: the app is
+# for student research use, and the notices remain in the install folder).
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_INSTFILES

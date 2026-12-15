@@ -64,7 +64,7 @@ class TestDesktopWailsStack(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, "build", "windows", "installer", "project.nsi"), encoding="utf-8") as fh:
             lines = [line.split("#")[0].strip() for line in fh]
-        self.assertIn('!insertmacro MUI_PAGE_LICENSE "..\\..\\..\\THIRD_PARTY_NOTICES.txt"', lines)
+        self.assertFalse(any(line.startswith("!insertmacro MUI_PAGE_LICENSE") for line in lines))
         self.assertIn('File "..\\..\\..\\THIRD_PARTY_NOTICES.txt"', lines)
         self.assertIn('Delete "$INSTDIR\\THIRD_PARTY_NOTICES.txt"', lines)
         with open(os.path.join(root, "THIRD_PARTY_NOTICES.txt"), "rb") as fh:
