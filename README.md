@@ -5,7 +5,7 @@
 [![Desktop](https://img.shields.io/badge/Desktop-Go%20%2B%20Wails%20v2-00ADD8.svg)](https://wails.io)
 [![Frontend](https://img.shields.io/badge/Frontend-React%2018%20%7C%20TypeScript%20%7C%20Tailwind-38B2AC.svg)](https://react.dev)
 [![Sidecar](https://img.shields.io/badge/Sidecar-Python%20DirectML-FFD43B.svg)](https://github.com/microsoft/DirectML)
-[![Hardware](https://img.shields.io/badge/Acceleration-DirectX%2012%20DirectML-76B900.svg)](#)
+[![Hardware](https://img.shields.io/badge/Acceleration-DirectX%2012%20DirectML-76B900.svg)](https://github.com/microsoft/DirectML)
 [![AI-Model](https://img.shields.io/badge/LLM-Gemini%20Cascade%20(2.5%20Flash)-4285F4.svg)](https://aistudio.google.com/)
 [![CI](https://github.com/Hello-Nitish/Interview_IQ/actions/workflows/ci.yml/badge.svg)](https://github.com/Hello-Nitish/Interview_IQ/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -13,9 +13,18 @@
 ---
 
 ## 📖 Executive Summary
-**InterviewIQ** is an enterprise-grade, multi-agent AI placement coach engineered for candidates preparing for competitive campus and lateral hiring drives. Developed as a capstone project for the **MBA Digital Transformation (DT)** curriculum by **Nitish & Jeevana**, InterviewIQ addresses the fundamental flaws of static question banks and blind ATS scanners by synthesizing dynamic, multi-dimensional candidate evaluation, simulated device layouts, and closed-loop diagnostic retraining.
+**InterviewIQ** is a multi-agent AI placement coach built for candidates preparing for campus and lateral hiring drives. Developed as a capstone project for the **MBA Digital Transformation (DT)** curriculum by **Nitish & Jeevana**, InterviewIQ moves past static question banks and blind ATS scanners. It combines multi-dimensional candidate evaluation, simulated interview practice and closed-loop diagnostic feedback.
 
-The platform is built on a high-performance **Go + Wails v2 + React 18 + TypeScript + Tailwind CSS** desktop architecture backed by a local **Python DirectML Sidecar** microservice for on-device hardware-accelerated speech transcription, semantic embeddings, and agent orchestration.
+The platform is built on a **Go + Wails v2 + React 18 + TypeScript + Tailwind CSS** desktop architecture, backed by a local **Python DirectML Sidecar** microservice for on-device speech transcription, semantic embeddings and agent orchestration.
+
+### At a glance
+
+| | |
+| :--- | :--- |
+| **Platform** | Windows 10/11 desktop app |
+| **Core tech** | Go, Python, React, Google Gemini |
+| **Runs on** | Your machine, with a Gemini API key for the AI features |
+| **Status** | Capstone project. See the [open issues](https://github.com/Hello-Nitish/Interview_IQ/issues) |
 
 ---
 
@@ -25,7 +34,9 @@ The platform is built on a high-performance **Go + Wails v2 + React 18 + TypeScr
 - [Modern Architecture Overview](#️-modern-architecture-overview)
 - [Quick Start Guide](#-quick-start-guide)
 - [Automated Tests](#-automated-tests)
+- [Limitations](#-limitations)
 - [Repository Structure](#-repository-structure)
+- [Contributing](#-contributing)
 - [License](#-license)
 - [Developer Attribution](#-developer-attribution)
 
@@ -35,33 +46,33 @@ The platform is built on a high-performance **Go + Wails v2 + React 18 + TypeScr
 
 1. **Step 1: Resume & Job Description Onboarding with Multi-Agent Semantic Synthesis**
    - Ingests candidate resumes and job descriptions with automated validation and heuristic fallbacks.
-   - Real-time pipeline tracker providing deep transparency across profile ingestion, JD extraction, company intelligence retrieval, fit calculation, question formulation, and 30-MCQ test synthesis.
-   - Dynamic Gemini model discovery with Tier 1/2/3 cascade (`gemini-2.5-flash` → `gemini-2.0-flash` → `gemini-1.5-flash` → `gemini-1.5-pro`) and proactive token-bucket rate limiter (<=12 RPM cooldown).
+   - Real-time pipeline tracker showing progress across profile ingestion, JD extraction, company intelligence retrieval, fit calculation, question formulation and 30-MCQ test synthesis.
+   - Dynamic Gemini model discovery with a Tier 1/2/3 cascade (`gemini-2.5-flash` → `gemini-2.0-flash` → `gemini-1.5-flash` → `gemini-1.5-pro`) and a proactive token-bucket rate limiter (≤12 RPM cooldown).
 
 2. **Step 2: Strategic Fit Analysis & Formal Recommendation Engine**
-   - 4-column requirements matrix mapping candidate skills to role benchmarks (Direct Match, Adjacent Skills, Critical Gaps, Foundational).
-   - Strict technical capability matching formula: $\text{Match \%} = \frac{\text{Matched Skills}}{\text{Total Skills}} \times 100$.
-   - Target company leadership DNA cards (Amazon, Google, McKinsey, Goldman Sachs, Microsoft).
-   - Instant 1-click **Strategic Fit Report PDF** export via ReportLab vector graphics.
+   - 4-column requirements matrix mapping candidate skills to role benchmarks: Direct Match, Adjacent Skills, Critical Gaps and Foundational.
+   - Technical capability matching formula: $\text{Match \%} = \frac{\text{Matched Skills}}{\text{Total Skills}} \times 100$.
+   - Leadership DNA cards for target companies (Amazon, Google, McKinsey, Goldman Sachs, Microsoft).
+   - One-click **Strategic Fit Report PDF** export using ReportLab vector graphics.
 
 3. **Step 3: Targeted Question Bank with 100% Coverage Checklist**
-   - Tailored questions across 5 dimensions: Resume Challenges, Technical Deep-Dives, Scenario Problem Solving, Behavioral STAR Probes, and Gap Defenses.
-   - Filterable categories: Core Technical, Behavioral (STAR), System Design, and Live Coding.
+   - Tailored questions across 5 dimensions: Resume Challenges, Technical Deep-Dives, Scenario Problem Solving, Behavioral STAR Probes and Gap Defenses.
+   - Filterable categories: Core Technical, Behavioral (STAR), System Design and Live Coding.
 
 4. **Step 4: Timed 30-MCQ Online Test & DirectML Voice Interview Simulator**
    - 30-minute timed exam with 30 scenario-based MCQs mapped to role capabilities.
-   - Anti-cheating proctoring safeguards: Window focus/blur change detection, live alert HUD, and option shuffle invariance.
-   - DirectML Whisper speech analytics simulator with live HTML5 Canvas audio waveform visualizer.
-   - Real-time speech analytics: WPM pacing, filler word detection (*um, like, actually, basically*), and STAR framework compliance scoring.
+   - Anti-cheating safeguards: window focus/blur detection, a live alert HUD and option shuffle invariance.
+   - DirectML Whisper speech simulator with a live HTML5 Canvas waveform visualizer.
+   - Real-time speech analytics: WPM pacing, filler-word detection (*um, like, actually, basically*) and STAR framework scoring.
 
 5. **Step 5: Longitudinal Diagnostic Matrix & Composite Readiness Scoring**
-   - Calibrated composite readiness formula: $\text{Readiness} = 0.45 \times \text{FitScore} + 0.55 \times \text{TestScore}$.
-   - Priority remediation callouts targeting verified candidate deficit areas.
-   - 1-click generation of multi-page publication-quality vector **Candidate Placement Dossier PDF**.
+   - Readiness formula: $\text{Readiness} = 0.45 \times \text{FitScore} + 0.55 \times \text{TestScore}$.
+   - Priority remediation callouts for the candidate's verified gap areas.
+   - One-click generation of a multi-page **Candidate Placement Dossier PDF**.
 
 6. **Step 6: Dynamic 7-Day Personalized Micro-Curriculum & Curated Resource Library**
-   - Automated 7-day daily study schedule allocating high-priority gaps to Days 1–3, medium gaps to Days 4–5, targeted question drills to Day 6, and mock exam dress rehearsal to Day 7.
-   - Curated resource library of free learning materials with interactive checklist persistence directly synchronized to SQLite.
+   - A 7-day schedule: high-priority gaps on Days 1–3, medium gaps on Days 4–5, targeted question drills on Day 6 and a mock exam dress rehearsal on Day 7.
+   - Curated library of free learning resources, with checklist progress saved to SQLite.
 
 ---
 
@@ -108,38 +119,43 @@ flowchart TD
 
 ## 🚀 Quick Start Guide
 
+### Prerequisites
+
+| Requirement | Notes |
+| :--- | :--- |
+| **Windows 10 or 11** | WebView2 runtime is needed for the desktop window |
+| **Python 3** | Used by the sidecar. The launcher finds it in `.venv` or on PATH |
+| **Google Gemini API key** | Free key from [Google AI Studio](https://aistudio.google.com/). See `.env.example` for the settings the app reads |
+| **Go, Wails CLI, Node.js, PyInstaller** | Only needed if you build the desktop app from source |
+
 ### Direct-Click Launcher (Windows)
-Double-click `launch.bat` in the project root:
+Double-click `launch.bat` in the project root, or run it from a terminal:
 ```cmd
 launch.bat
 ```
 `launch.bat` automatically:
-1. Detects Python in `.venv` or system PATH.
-2. Starts the Python DirectML Sidecar microservice in the background on port 8000.
-3. Verifies readiness via `/health`.
-4. Opens the desktop application directly in standalone windowed app mode via Microsoft Edge (`--app=http://127.0.0.1:8000`) or Chrome.
+1. Detects Python in `.venv` or on the system PATH.
+2. Starts the Python DirectML Sidecar in the background on port 8000.
+3. Checks readiness via `/health`.
+4. Opens the app in standalone window mode through Microsoft Edge (`--app=http://127.0.0.1:8000`) or Chrome.
 
 ### Desktop app (Windows)
-Build it from the project folder (needs Go, the Wails CLI, Node.js and `pip install pyinstaller`):
+Build it from the project folder. You need Go, the Wails CLI, Node.js and `pip install pyinstaller`.
 ```powershell
 python scripts/build_sidecar.py
 ```
 ```powershell
 wails build
 ```
-The result is `build/bin/InterviewIQ.exe` with its `sidecar/` folder. Keep the two together: copying
-or zipping that pair gives a portable app that needs no Python on the target machine (Windows 10 or 11
-with the WebView2 runtime). The build is not code-signed, so Windows SmartScreen warns on first run.
-A packaged app keeps its data in `%LOCALAPPDATA%\InterviewIQ`. Scanned-PDF OCR is left out unless you
-build with `--with-ocr`.
+The result is `build/bin/InterviewIQ.exe` with its `sidecar/` folder. Keep the two together. Copying or zipping that pair gives a portable app that needs no Python on the target machine. The build is not code-signed, so Windows SmartScreen warns on first run.
+
+A packaged app keeps its data in `%LOCALAPPDATA%\InterviewIQ`. Scanned-PDF OCR is left out unless you build with `--with-ocr`.
 
 For a Windows installer, also install [NSIS](https://nsis.sourceforge.io/) and put `makensis` on PATH:
 ```powershell
 wails build -nsis
 ```
-`build/bin/InterviewIQ-amd64-installer.exe` installs for the current user, without administrator rights,
-into `%LOCALAPPDATA%\Programs\InterviewIQ`. Uninstalling keeps your data in
-`%LOCALAPPDATA%\InterviewIQ` and clears the app's window profile, including a remembered API key.
+`build/bin/InterviewIQ-amd64-installer.exe` installs for the current user, without administrator rights, into `%LOCALAPPDATA%\Programs\InterviewIQ`. Uninstalling keeps your data in `%LOCALAPPDATA%\InterviewIQ` and clears the app's window profile, including a remembered API key.
 
 ---
 
@@ -151,8 +167,18 @@ into `%LOCALAPPDATA%\Programs\InterviewIQ`. Uninstalling keeps your data in
 ```powershell
 go test ./...
 ```
-Tests use throwaway databases and run without a Gemini key. CI (`.github/workflows/ci.yml`) also
-rebuilds the stylesheet, audits the HTML sinks and runs security scans.
+Tests use throwaway databases and run without a Gemini key. CI (`.github/workflows/ci.yml`) also rebuilds the stylesheet, audits the HTML sinks and runs security scans.
+
+---
+
+## ⚠️ Limitations
+
+- **Windows only.** The launcher, desktop build and installer target Windows.
+- **Gemini rate limits.** AI features are paced to about 12 requests per minute, so large batches take time.
+- **Unsigned build.** Windows SmartScreen warns on first run until the app is code-signed.
+- **Scanned-PDF OCR** is available only in builds made with `--with-ocr`.
+
+Planned work and known issues are tracked in the [issue tracker](https://github.com/Hello-Nitish/Interview_IQ/issues).
 
 ---
 
@@ -193,7 +219,7 @@ rebuilds the stylesheet, audits the HTML sinks and runs security scans.
 │   ├── database.py
 │   ├── pdf_exporter.py
 │   └── speech_analytics.py
-├── docs/                      # Enterprise documentation suite (.md & .docx)
+├── docs/                      # Project documentation (Markdown and Word)
 │   ├── BUSINESS_CASE.md / .docx
 │   ├── KT_DOCUMENT.md / .docx
 │   ├── PROJECT_LOG.md / .docx
@@ -202,9 +228,15 @@ rebuilds the stylesheet, audits the HTML sinks and runs security scans.
 ├── data/                      # Local persistence & session state
 │   ├── interviewiq.db
 │   └── sessions/
-├── tests/                     # 87 automated unit & integration tests
+├── tests/                     # Automated unit & integration tests
 └── requirements.txt           # Python dependencies
 ```
+
+---
+
+## 🤝 Contributing
+
+Found a bug or have an idea? Please [open an issue](https://github.com/Hello-Nitish/Interview_IQ/issues) first so we can discuss it before you send a pull request.
 
 ---
 
@@ -217,4 +249,4 @@ Released under the [MIT License](LICENSE).
 ## 👥 Developer Attribution
 - **Developed by Nitish & Jeevana**
 - Capstone Project for MBA Digital Transformation (DT) Curriculum
-- Powered by Go, Wails v2, React, Tailwind CSS, Python DirectML, and Google Gemini
+- Powered by Go, Wails v2, React, Tailwind CSS, Python DirectML and Google Gemini
