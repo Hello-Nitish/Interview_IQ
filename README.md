@@ -7,7 +7,7 @@
 [![Sidecar](https://img.shields.io/badge/Sidecar-Python%20DirectML-FFD43B.svg)](https://github.com/microsoft/DirectML)
 [![Hardware](https://img.shields.io/badge/Acceleration-DirectX%2012%20DirectML-76B900.svg)](#)
 [![AI-Model](https://img.shields.io/badge/LLM-Gemini%20Cascade%20(2.5%20Flash)-4285F4.svg)](https://aistudio.google.com/)
-[![Tests](https://img.shields.io/badge/Tests-87%2F87%20Passing%20(100%25)-success.svg)](#)
+[![CI](https://github.com/Hello-Nitish/Interview_IQ/actions/workflows/ci.yml/badge.svg)](https://github.com/Hello-Nitish/Interview_IQ/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ---
@@ -16,6 +16,18 @@
 **InterviewIQ** is an enterprise-grade, multi-agent AI placement coach engineered for candidates preparing for competitive campus and lateral hiring drives. Developed as a capstone project for the **MBA Digital Transformation (DT)** curriculum by **Nitish & Jeevana**, InterviewIQ addresses the fundamental flaws of static question banks and blind ATS scanners by synthesizing dynamic, multi-dimensional candidate evaluation, simulated device layouts, and closed-loop diagnostic retraining.
 
 The platform is built on a high-performance **Go + Wails v2 + React 18 + TypeScript + Tailwind CSS** desktop architecture backed by a local **Python DirectML Sidecar** microservice for on-device hardware-accelerated speech transcription, semantic embeddings, and agent orchestration.
+
+---
+
+## 📑 Table of Contents
+
+- [The 6-Step Preparation Pipeline](#-the-6-step-preparation-pipeline)
+- [Modern Architecture Overview](#️-modern-architecture-overview)
+- [Quick Start Guide](#-quick-start-guide)
+- [Automated Tests](#-automated-tests)
+- [Repository Structure](#-repository-structure)
+- [License](#-license)
+- [Developer Attribution](#-developer-attribution)
 
 ---
 
@@ -193,6 +205,12 @@ rebuilds the stylesheet, audits the HTML sinks and runs security scans.
 ├── tests/                     # 87 automated unit & integration tests
 └── requirements.txt           # Python dependencies
 ```
+
+---
+
+## 📄 License
+
+Released under the [MIT License](LICENSE).
 
 ---
 
