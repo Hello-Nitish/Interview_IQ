@@ -9,6 +9,19 @@ _CUE = re.compile(r"\b(must|need|required|requires|require|expected|you have|you
                   r"comfortable|strong|experience|understand)\b", re.IGNORECASE)
 _NICE = re.compile(r"\b(plus|nice to have|preferred|bonus|desirable|advantage)\b", re.IGNORECASE)
 _YEARS = re.compile(r"(\d{1,2})\s*\+?\s*(?:years|yrs)\b", re.IGNORECASE)
+# What follows these words is a list of things asked for: 'You must know A, B and C'.
+_LIST_AFTER = re.compile(r"\b(?:you (?:must|should|will) know|must know|should know|proficient (?:in|with)|"
+                         r"skilled in|expertise in|knowledge of|including)\s+([^.;:]+)", re.IGNORECASE)
+
+
+def _listed(sentence: str) -> List[str]:
+    match = _LIST_AFTER.search(sentence)
+    if not match:
+        return []
+    parts = re.split(r",|\band\b|\bor\b", match.group(1))
+    return [p.strip() for p in parts if 1 <= len(p.split()) <= 4 and len(p.strip()) > 1]
+
+
 _DEGREE = re.compile(r"\b(mba|bachelor(?:'s)?|master(?:'s)?|degree|diploma|b\.?\s?tech|b\.?\s?sc|b\.?\s?com)\b",
                      re.IGNORECASE)
 
@@ -24,7 +37,9 @@ def prose_requirements(text: str) -> Tuple[List[Dict[str, Any]], List[Dict[str, 
         if not sentence or not (nice or _CUE.search(sentence)):
             continue
         target = preferred if nice else mandatory
-        items = [{"requirement": t} for t in find_terms(sentence)]
+        items = [{"requirement": t} for t in _listed(sentence)]
+        items += [{"requirement": t} for t in find_terms(sentence)
+                  if not any(t.lower() in i["requirement"].lower() for i in items)]
         years = _YEARS.search(sentence)
         if years:
             items.insert(0, {"requirement": f"{years.group(1)}+ years of experience",
