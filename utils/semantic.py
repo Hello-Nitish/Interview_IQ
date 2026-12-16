@@ -14,7 +14,11 @@ MAX_TOKENS = 96
 
 
 def model_dir() -> str:
-    return os.environ.get("INTERVIEWIQ_MODEL_DIR") or os.path.join(_ROOT, "build", "models", "qwen3-embedding")
+    override = os.environ.get("INTERVIEWIQ_MODEL_DIR")
+    if override:
+        return override
+    local = os.path.join(os.environ.get("LOCALAPPDATA", ""), "InterviewIQ", "models", "qwen3-embedding")
+    return local if os.path.isdir(local) else os.path.join(_ROOT, "build", "models", "qwen3-embedding")
 
 
 def available() -> bool:

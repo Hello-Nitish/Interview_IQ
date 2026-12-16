@@ -812,13 +812,15 @@
         </div>
 
         <!-- Keyword coverage: deterministic, explainable, not part of the fit score -->
+        <div id="whatWeReadPanel" class="ent-card p-4 hidden"></div>
+        <div id="verdictPanel" class="ent-card p-4 hidden"></div>
         <div id="keywordCoveragePanel" class="ent-card p-4 hidden"></div>
         <div id="contentScorePanel" class="ent-card p-4 hidden"></div>
         <div id="bulletReviewPanel" class="ent-card p-4 hidden"></div>
         <div id="rubricPanel" class="ent-card p-4 hidden"></div>
 
         <!-- 4 Key Performance Indicator Decks -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
           
           <!-- Card 1: Technical Match -->
           <div class="ent-card p-4 flex items-center gap-3.5">
@@ -2340,12 +2342,76 @@
       panel.classList.remove("hidden");
     }
 
+    // Both panels are built with textContent only: every value comes from the resume or the server.
+    function panelNode(tag, cls, text) {
+      const node = document.createElement(tag);
+      node.className = cls;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function renderWhatWeRead() {
+      const panel = document.getElementById("whatWeReadPanel");
+      if (!panel) return;
+      panel.replaceChildren();
+      const p = appState.profile;
+      panel.classList.toggle("hidden", !p);
+      if (!p) return;
+      const el = panelNode;
+      panel.appendChild(el("h2", "text-sm font-bold text-slate-900", "What we read from the resume"));
+      panel.appendChild(el("p", "text-[11px] text-slate-500 mt-0.5",
+        "Check this first. If something is wrong or missing here, the verdicts below are built on it."));
+      const years = p.total_experience_years;
+      panel.appendChild(el("div", "text-xs text-slate-800 mt-2",
+        `${p.candidate_name || "Name not found"} · ${years == null ? "experience not dated" : years + " years in dated jobs"}`));
+      const jobs = el("ul", "mt-2 flex flex-col gap-1 text-xs text-slate-700");
+      (p.work_experience || []).forEach((j) => jobs.appendChild(el("li", "",
+        [j.role, j.company, j.duration].filter(Boolean).join(" · ") || "Untitled entry")));
+      panel.appendChild(jobs);
+      panel.appendChild(el("div", "text-xs text-slate-600 mt-2 break-words",
+        `Skills: ${(p.technical_skills || []).join(", ") || "none found"}`));
+    }
+
+    const VERDICT_STYLE = {
+      "Met": "bg-emerald-50 text-emerald-700 border-emerald-200",
+      "Partly": "bg-amber-50 text-amber-700 border-amber-200",
+      "Check by hand": "bg-blue-50 text-blue-700 border-blue-200",
+      "Not shown": "bg-rose-50 text-rose-700 border-rose-200",
+    };
+
+    function renderVerdicts() {
+      const panel = document.getElementById("verdictPanel");
+      if (!panel) return;
+      panel.replaceChildren();
+      const rows = appState.fitReport?.requirements_matrix;
+      const has = Array.isArray(rows) && rows.length > 0;
+      panel.classList.toggle("hidden", !has);
+      if (!has) return;
+      const el = panelNode;
+      panel.appendChild(el("h2", "text-sm font-bold text-slate-900", "Requirement by requirement"));
+      const list = el("ul", "mt-1 flex flex-col");
+      rows.forEach((r) => {
+        const verdict = VERDICT_STYLE[r.verdict] ? r.verdict : (r.status === "Matched" ? "Met" : "Not shown");
+        const item = el("li", "py-2 border-b border-slate-100 last:border-0");
+        const head = el("div", "flex items-start justify-between gap-2");
+        head.appendChild(el("span", "text-xs font-medium text-slate-800 min-w-0 break-words",
+          `${r.requirement}${r.category === "Mandatory" ? "" : " (preferred)"}`));
+        head.appendChild(el("span", `text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${VERDICT_STYLE[verdict]}`, verdict));
+        item.appendChild(head);
+        item.appendChild(el("div", "text-[11px] text-slate-500 mt-0.5 break-words", r.evidence_or_gap || ""));
+        list.appendChild(item);
+      });
+      panel.appendChild(list);
+    }
+
     function renderFitReport() {
       renderFitHeaderCards();
       renderKeywordCoverage();
       renderContentScore();
       renderBulletReview();
       renderRubricPanel();
+      renderWhatWeRead();
+      renderVerdicts();
       const fit = appState.fitReport;
       if (!fit) return;
 
