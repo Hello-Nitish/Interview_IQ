@@ -523,6 +523,7 @@
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
             </button>
           </div>
+          <button onclick="openCompare()" class="w-full mb-1.5 px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Compare candidates</button>
           <div id="pastSessionsContainer" class="space-y-1 text-xs">
             <div class="px-2.5 py-2 text-slate-400 italic text-[11px] text-center">Loading sessions...</div>
           </div>
@@ -704,7 +705,7 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
               </div>
               <div id="resumeDropText" class="flex flex-col items-center">
-                <span class="text-xs font-semibold text-slate-700">Click to upload Resume (.pdf, .docx, .txt) or drop here</span>
+                <span class="text-xs font-semibold text-slate-700">Click to upload Resume (PDF, Word, ODT, RTF, HTML, text) or drop here</span>
                 <span class="text-[10px] text-slate-400 mt-0.5">Automated deep text extraction with zero data leakage</span>
               </div>
               <input type="file" id="resumeFileInput" accept=".pdf,.docx,.odt,.rtf,.html,.htm,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'resume')" />
@@ -742,7 +743,7 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
               </div>
               <div id="jdDropText" class="flex flex-col items-center">
-                <span class="text-xs font-semibold text-slate-700">Click to upload JD (.pdf, .docx, .txt) or drop here</span>
+                <span class="text-xs font-semibold text-slate-700">Click to upload JD (PDF, Word, ODT, RTF, HTML, text) or drop here</span>
                 <span class="text-[10px] text-slate-400 mt-0.5">Automated role benchmarks and mandatory skill extraction</span>
               </div>
               <input type="file" id="jdFileInput" accept=".pdf,.docx,.odt,.rtf,.html,.htm,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'jd')" />
@@ -812,8 +813,8 @@
         </div>
 
         <!-- Keyword coverage: deterministic, explainable, not part of the fit score -->
-        <div id="whatWeReadPanel" class="ent-card p-4 hidden"></div>
         <div id="verdictPanel" class="ent-card p-4 hidden"></div>
+        <div id="whatWeReadPanel" class="ent-card p-4 hidden"></div>
         <div id="keywordCoveragePanel" class="ent-card p-4 hidden"></div>
         <div id="contentScorePanel" class="ent-card p-4 hidden"></div>
         <div id="bulletReviewPanel" class="ent-card p-4 hidden"></div>
@@ -1287,6 +1288,17 @@
   </div>
 
   <!-- Automations Modal -->
+  <dialog id="compareDialog" class="bg-white border border-slate-200 p-6 rounded-xl max-w-4xl w-full mx-auto shadow-2xl text-slate-900 backdrop:bg-slate-900/40">
+    <div class="flex items-center justify-between gap-3">
+      <h2 class="text-base font-bold">Compare candidates</h2>
+      <button onclick="document.getElementById('compareDialog').close()" class="text-slate-500 hover:text-slate-900 text-sm">Close</button>
+    </div>
+    <p class="text-xs text-slate-500 mt-1">Choose 2 to 6 saved evaluations. Verdicts are shown side by side; nobody is ranked.</p>
+    <div id="compareChoices" class="mt-3 flex flex-col gap-1 max-h-40 overflow-y-auto"></div>
+    <button onclick="runCompare()" class="mt-3 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Compare</button>
+    <div id="compareResult" class="mt-4 overflow-x-auto"></div>
+  </dialog>
+
   <dialog id="automationsDialog" class="bg-white border border-slate-200 p-6 rounded-xl max-w-lg w-full mx-auto shadow-2xl text-slate-900 backdrop:bg-slate-900/40 backdrop:backdrop-blur-xs">
     <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
       <div class="flex items-center gap-2">
@@ -2370,6 +2382,10 @@
       panel.appendChild(jobs);
       panel.appendChild(el("div", "text-xs text-slate-600 mt-2 break-words",
         `Skills: ${(p.technical_skills || []).join(", ") || "none found"}`));
+      const word = el("button", "mt-3 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium",
+        "Download as Word resume");
+      word.onclick = exportResumeDocx;
+      panel.appendChild(word);
     }
 
     const VERDICT_STYLE = {
@@ -2388,20 +2404,146 @@
       panel.classList.toggle("hidden", !has);
       if (!has) return;
       const el = panelNode;
-      panel.appendChild(el("h2", "text-sm font-bold text-slate-900", "Requirement by requirement"));
-      const list = el("ul", "mt-1 flex flex-col");
-      rows.forEach((r) => {
-        const verdict = VERDICT_STYLE[r.verdict] ? r.verdict : (r.status === "Matched" ? "Met" : "Not shown");
-        const item = el("li", "py-2 border-b border-slate-100 last:border-0");
-        const head = el("div", "flex items-start justify-between gap-2");
-        head.appendChild(el("span", "text-xs font-medium text-slate-800 min-w-0 break-words",
-          `${r.requirement}${r.category === "Mandatory" ? "" : " (preferred)"}`));
-        head.appendChild(el("span", `text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${VERDICT_STYLE[verdict]}`, verdict));
-        item.appendChild(head);
-        item.appendChild(el("div", "text-[11px] text-slate-500 mt-0.5 break-words", r.evidence_or_gap || ""));
+      const verdictOf = (r) => VERDICT_STYLE[r.verdict] ? r.verdict : (r.status === "Matched" ? "Met" : "Not shown");
+
+      const head = el("div", "flex flex-col sm:flex-row sm:items-end justify-between gap-3");
+      const title = el("div", "min-w-0");
+      title.appendChild(el("h2", "text-base font-bold text-slate-900", "Requirement by requirement"));
+      title.appendChild(el("p", "text-[11px] text-slate-500 mt-0.5",
+        "Edit, add or remove requirements, override a verdict, then apply. The score is recalculated."));
+      head.appendChild(title);
+      const match = appState.fitReport.technical_match_pct;
+      head.appendChild(el("div", "text-3xl font-bold font-mono text-blue-700 shrink-0", match == null ? "--" : `${match}%`));
+      panel.appendChild(head);
+
+      const counts = el("div", "flex flex-wrap gap-2 mt-3");
+      Object.keys(VERDICT_STYLE).forEach((v) => counts.appendChild(el("span",
+        `text-xs font-semibold px-2.5 py-1 rounded-lg border ${VERDICT_STYLE[v]}`,
+        `${rows.filter((r) => verdictOf(r) === v).length} ${v}`)));
+      panel.appendChild(counts);
+
+      const list = el("ul", "mt-3 flex flex-col gap-2");
+      const addRow = (r) => {
+        const verdict = r ? verdictOf(r) : "Not shown";
+        const item = el("li", "p-3 rounded-lg border border-slate-200 bg-white review-row");
+        const line = el("div", "flex flex-wrap items-center gap-2");
+        const text = el("input", "w-full min-w-0 text-xs font-medium text-slate-900 border border-slate-200 rounded-md px-2 py-1.5 review-text");
+        text.value = r ? r.requirement : "";
+        text.placeholder = "New requirement";
+        text.setAttribute("aria-label", "Requirement");
+        line.appendChild(text);
+        const must = el("select", "text-xs border border-slate-200 rounded-md px-2 py-1.5 review-must");
+        [["1", "Must have"], ["0", "Nice to have"]].forEach(([value, label]) => must.add(new Option(label, value)));
+        must.value = !r || r.category === "Mandatory" ? "1" : "0";
+        must.setAttribute("aria-label", "Importance");
+        line.appendChild(must);
+        const over = el("select", "text-xs border border-slate-200 rounded-md px-2 py-1.5 review-override");
+        over.add(new Option("Verdict: automatic", ""));
+        Object.keys(VERDICT_STYLE).forEach((v) => over.add(new Option(`Override: ${v}`, v)));
+        over.value = r?.override || "";
+        over.setAttribute("aria-label", "Override verdict");
+        line.appendChild(over);
+        if (r) line.appendChild(el("span", `text-[11px] font-mono px-2 py-1 rounded border shrink-0 ${VERDICT_STYLE[verdict]}`, verdict));
+        const remove = el("button", "text-slate-400 hover:text-rose-600 text-sm px-1 shrink-0", "\u00d7");
+        remove.setAttribute("aria-label", "Remove requirement");
+        remove.onclick = () => item.remove();
+        line.appendChild(remove);
+        item.appendChild(line);
+        if (r) item.appendChild(el("div", "text-[11px] text-slate-500 mt-1.5 break-words", r.evidence_or_gap || ""));
         list.appendChild(item);
-      });
+      };
+      rows.forEach(addRow);
       panel.appendChild(list);
+
+      const actions = el("div", "flex flex-wrap gap-2 mt-3");
+      const add = el("button", "px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium", "Add requirement");
+      add.onclick = () => addRow(null);
+      const apply = el("button", "px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold", "Apply and rescore");
+      apply.onclick = applyReview;
+      actions.appendChild(add);
+      actions.appendChild(apply);
+      panel.appendChild(actions);
+    }
+
+    async function applyReview() {
+      const requirements = [...document.querySelectorAll("#verdictPanel .review-row")].map((row) => ({
+        requirement: row.querySelector(".review-text").value,
+        must: row.querySelector(".review-must").value === "1",
+        override: row.querySelector(".review-override").value,
+      }));
+      try {
+        const res = await apiFetch(`${API_BASE}/api/analysis/review`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requirements }),
+        }).then(readJson);
+        appState.fitReport = res.fit_report;
+        renderFitReport();
+        document.getElementById("badgeStep2").textContent = `${res.fit_report.technical_match_pct}%`;
+        showToast("Rescored with your changes", "success");
+      } catch (err) {
+        showToast(err.message, "danger");
+      }
+    }
+
+    async function exportResumeDocx() {
+      try {
+        const res = await apiFetch(`${API_BASE}/api/export/docx`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+        }).then(readJson);
+        downloadBase64(res.docx_base64, res.filename, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        showToast("Word resume downloaded", "success");
+      } catch (err) {
+        showToast(err.message, "danger");
+      }
+    }
+
+    async function openCompare() {
+      const choices = document.getElementById("compareChoices");
+      choices.replaceChildren();
+      document.getElementById("compareResult").replaceChildren();
+      try {
+        const res = await apiFetch(`${API_BASE}/api/sessions`).then(readJson);
+        (res.sessions || []).forEach((s) => {
+          const label = panelNode("label", "flex items-center gap-2 text-xs text-slate-800");
+          const box = document.createElement("input");
+          box.type = "checkbox";
+          box.value = s.session_id;
+          label.appendChild(box);
+          const caption = [s.candidate_name || "Candidate", s.role_title || "Evaluation"].join(" · ");
+          label.appendChild(panelNode("span", "", caption));
+          choices.appendChild(label);
+        });
+        if (!choices.children.length) choices.appendChild(panelNode("p", "text-xs text-slate-500", "No saved evaluations yet."));
+        document.getElementById("compareDialog").showModal();
+      } catch (err) {
+        showToast(err.message, "danger");
+      }
+    }
+
+    async function runCompare() {
+      const ids = [...document.querySelectorAll("#compareChoices input:checked")].map((b) => b.value);
+      const target = document.getElementById("compareResult");
+      target.replaceChildren();
+      try {
+        const res = await apiFetch(`${API_BASE}/api/sessions-compare`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session_ids: ids }),
+        }).then(readJson);
+        const table = panelNode("table", "w-full text-xs border-collapse");
+        const headRow = table.insertRow();
+        ["Requirement", ...res.candidates.map((c) => c.years == null ? c.name : `${c.name} (${c.years} yrs)`)]
+          .forEach((t) => headRow.appendChild(panelNode("th", "text-left p-2 border-b border-slate-200", t)));
+        res.rows.forEach((r) => {
+          const tr = table.insertRow();
+          tr.appendChild(panelNode("td", "p-2 border-b border-slate-100 text-slate-800", r.requirement));
+          r.verdicts.forEach((v) => {
+            const cell = panelNode("td", "p-2 border-b border-slate-100");
+            cell.appendChild(panelNode("span", `text-[11px] px-1.5 py-0.5 rounded border ${VERDICT_STYLE[v] || "border-slate-200 text-slate-400"}`, v));
+            tr.appendChild(cell);
+          });
+        });
+        target.appendChild(table);
+      } catch (err) {
+        showToast(err.message, "danger");
+      }
     }
 
     function renderFitReport() {
