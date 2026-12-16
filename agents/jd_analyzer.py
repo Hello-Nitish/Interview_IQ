@@ -1,4 +1,5 @@
 from agents.base_agent import BaseAgent
+from utils.requirements_extra import prose_requirements
 from utils.heuristic_extractors import clean_lines, extract_jd_company, extract_jd_requirements, extract_jd_role, extract_skills
 from agents.resume_reviewer import COMMON_SKILL_CATALOG
 
@@ -60,6 +61,9 @@ Return a JSON object with this exact structure:
         role_title = extract_jd_role(lines, default="Target Role")
         company_name = extract_jd_company(lines, default="Target Enterprise")
         mandatory, preferred = extract_jd_requirements(lines)
+        if not mandatory:   # a description written in prose has no requirement list
+            mandatory, extra = prose_requirements(text)
+            preferred = preferred or extra
         tools = extract_skills(text, COMMON_SKILL_CATALOG)
 
         required_technical = (
