@@ -1,5 +1,6 @@
 import re
 from agents.base_agent import BaseAgent
+from utils.model_guard import merge, redact, scrub_secrets
 from utils.work_history import parse_jobs, total_years
 from utils.skill_terms import find_terms
 from utils.heuristic_extractors import (
@@ -32,11 +33,13 @@ class ResumeReviewerAgent(BaseAgent):
         super().__init__(name="ResumeReviewer", role="Resume Intelligence and Challenge Detector", system_instruction=system_instruction, api_key=api_key)
 
     def review_resume(self, resume_text: str) -> dict:
+        local = self._generate_failsafe_resume(resume_text)
+        sent = redact(resume_text, local["candidate_name"])
         prompt = f'''
 Analyze the following resume text carefully and extract structured insights.
 
 RESUME TEXT:
-{resume_text}
+{sent}
 
 Return a JSON object with this exact structure:
 {{
@@ -76,9 +79,12 @@ Return a JSON object with this exact structure:
 }}
 '''
         try:
-            return self.run_json(prompt)
+            result = self.run_json(prompt)
+            if not isinstance(result, dict):
+                raise ValueError("The model did not return a profile.")
+            return merge(result, local, resume_text)
         except Exception as e:
-            return self._generate_failsafe_resume(resume_text, error_reason=str(e))
+            return self._generate_failsafe_resume(resume_text, error_reason=scrub_secrets(str(e)))
 
     def _generate_failsafe_resume(self, resume_text: str = "", error_reason: str = "") -> dict:
         """

@@ -1,5 +1,6 @@
 import json
 from agents.base_agent import BaseAgent
+from utils.model_guard import for_model, person_in
 
 class QuestionBankAgent(BaseAgent):
     def __init__(self, api_key: str = None):
@@ -146,10 +147,10 @@ TOPIC CHECKLIST (All {len(topic_checklist)} topics must be covered):
 {json.dumps(topic_checklist, indent=2)}
 {prioritization_instruction}
 RESUME PROFILE:
-{json.dumps(resume_profile, indent=2)}
+{json.dumps(for_model(resume_profile, person_in(resume_profile, fit_profile)), indent=2)}
 
 FIT / GAP SUMMARY:
-{json.dumps(fit_profile, indent=2)}
+{json.dumps(for_model(fit_profile, person_in(resume_profile, fit_profile)), indent=2)}
 
 REQUIREMENTS:
 1. EVERY topic on the checklist MUST be covered by at least one question.

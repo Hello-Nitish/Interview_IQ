@@ -3,6 +3,7 @@ import random
 import re
 from typing import Any
 from agents.base_agent import BaseAgent
+from utils.model_guard import for_model, person_in
 from agents.offline_exam import SCENARIOS
 
 class OnlineTestAgent(BaseAgent):
@@ -59,7 +60,7 @@ JD CONTEXT:
 {json.dumps(jd_profile, indent=2)}
 
 CANDIDATE FIT PROFILE:
-{json.dumps(fit_profile, indent=2)}
+{json.dumps(for_model(fit_profile, person_in(resume_profile, fit_profile)), indent=2)}
 
 SPECIFICATIONS:
 1. Generate EXACTLY {num_questions} multiple-choice questions (IDs 1 to {num_questions}).
