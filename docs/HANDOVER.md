@@ -15,6 +15,7 @@ Needs Windows 10 or 11 with the WebView2 runtime. No Python or other setup.
 - "What we read": name, jobs, years and skills, so you can spot a misreading.
 - One verdict per requirement (Met, Partly, Not shown, Check by hand) with the resume line behind it.
 - Readability report, content score, bullet review, keyword coverage.
+- Edit requirements and override verdicts, compare saved candidates, download a Word resume.
 - Question bank, 30-question exam, voice practice, feedback, 7-day plan.
 - PDF and data exports; retention and delete-all controls.
 
@@ -51,5 +52,5 @@ Tests: `python -m unittest discover -s tests -p "test_*.py"`, `go test ./...`,
 - Without a Gemini key, exam questions test general judgement, not the subject, and are labelled so.
 - The installer is unsigned. It has been tested on one computer.
 - Not built from the 2.0 plan: the React and Electron rewrite, the typed API, the local text model,
-  the reranker, candidate comparison, editable criteria and overrides, and Word export.
+  the reranker, and editable weights.
 - Licences: the OCR model is for research and education use; see `THIRD_PARTY_NOTICES.txt`.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0 (2026-12-16)
+
+- Editable requirements, verdict overrides and rescoring on the fit report.
+- Compare 2 to 6 saved candidates side by side.
+- Download the read resume as a single-column Word file.
+
 ## 2.0.0 (2026-12-16)
 
 - Matching: work history with dates, years from dated jobs, skill aliases, prose job descriptions,

@@ -59,6 +59,7 @@ from utils.bullet_review import review_bullets
 from utils import data_retention, export_bundle, rubric_packs, webhook
 from utils.keyword_coverage import analyze_keyword_coverage
 from utils.session_manager import SessionManager
+from utils import review as review_tools
 
 # Global token storage
 EXPECTED_BEARER_TOKEN: Optional[str] = None
@@ -899,6 +900,60 @@ async def favicon(request: Request) -> Response:
 # Application Factory
 # ----------------------------------------------------------------------
 
+async def review_fit(request: Request) -> JSONResponse:
+    """Re-judges the current candidate against an edited requirement list, with any verdict overrides."""
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
+    profile = GLOBAL_ORCHESTRATOR.state.get("profile")
+    if not profile:
+        return JSONResponse({"error": "Analyse a resume first."}, status_code=400)
+    try:
+        items = review_tools.clean_requirements(body.get("requirements"))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    jd = GLOBAL_ORCHESTRATOR.state.get("jd_analysis") or {}
+    fit = review_tools.review(profile, items, jd.get("role_title", ""), jd.get("company_name", ""))
+    GLOBAL_ORCHESTRATOR.state["fit_report"] = GLOBAL_ORCHESTRATOR.state["fit_data"] = fit
+    SessionManager.save_session(GLOBAL_ORCHESTRATOR.session_id, GLOBAL_ORCHESTRATOR.state)
+    audit("fit_reviewed", session_id=GLOBAL_ORCHESTRATOR.session_id,
+          overrides=sum(bool(i["override"]) for i in items))
+    return JSONResponse({"status": "success", "fit_report": fit})
+
+
+async def compare_sessions(request: Request) -> JSONResponse:
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+    try:
+        body = await read_json_body(request)
+    except RequestBodyError as e:
+        return e.response
+    ids = body.get("session_ids")
+    if not isinstance(ids, list) or not 2 <= len(ids) <= 6 or not all(isinstance(i, str) for i in ids):
+        return JSONResponse({"error": "Choose 2 to 6 saved candidates."}, status_code=400)
+    states = [DatabaseManager.load_session_state(i) for i in ids]
+    if not all(states):
+        return JSONResponse({"error": "A chosen session was not found."}, status_code=404)
+    return JSONResponse({"status": "success", **review_tools.compare(states)})
+
+
+async def export_docx(request: Request) -> JSONResponse:
+    auth_err = verify_bearer_auth(request)
+    if auth_err:
+        return auth_err
+    profile = GLOBAL_ORCHESTRATOR.state.get("profile")
+    if not profile:
+        return JSONResponse({"error": "Analyse a resume first."}, status_code=400)
+    data = review_tools.resume_docx(profile)
+    return JSONResponse({"status": "success", "filename": "InterviewIQ_resume.docx",
+                         "docx_base64": base64.b64encode(data).decode("ascii")})
+
+
 routes = [
     Route("/favicon.ico", favicon, methods=["GET"]),
     Route("/health", health_check, methods=["GET"]),
@@ -925,6 +980,9 @@ routes = [
     Route("/api/sessions/{session_id}", delete_session_route, methods=["DELETE"]),
     Route("/api/data/delete-all", delete_all_data, methods=["POST"]),
     Route("/api/export/bundle", export_bundle_route, methods=["POST"]),
+    Route("/api/export/docx", export_docx, methods=["POST"]),
+    Route("/api/analysis/review", review_fit, methods=["POST"]),
+    Route("/api/sessions-compare", compare_sessions, methods=["POST"]),
     Route("/api/settings/webhook", webhook_settings, methods=["GET", "POST"]),
     Route("/api/webhook/send", webhook_send, methods=["POST"]),
     Route("/api/analysis/rubric-pack", rubric_pack, methods=["POST"]),
