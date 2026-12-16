@@ -1,7 +1,10 @@
 import re
 from agents.base_agent import BaseAgent
+from utils.model_guard import merge, redact, scrub_secrets
+from utils.work_history import parse_jobs, total_years
+from utils.skill_terms import find_terms
 from utils.heuristic_extractors import (
-    BULLET_PREFIX, YEAR_PATTERN, clean_lines, extract_contact, extract_education, extract_name,
+    BULLET_PREFIX, clean_lines, extract_contact, extract_education, extract_name,
     extract_listed_skills, extract_skills, split_sections, strip_bullet,
 )
 
@@ -30,11 +33,13 @@ class ResumeReviewerAgent(BaseAgent):
         super().__init__(name="ResumeReviewer", role="Resume Intelligence and Challenge Detector", system_instruction=system_instruction, api_key=api_key)
 
     def review_resume(self, resume_text: str) -> dict:
+        local = self._generate_failsafe_resume(resume_text)
+        sent = redact(resume_text, local["candidate_name"])
         prompt = f'''
 Analyze the following resume text carefully and extract structured insights.
 
 RESUME TEXT:
-{resume_text}
+{sent}
 
 Return a JSON object with this exact structure:
 {{
@@ -74,9 +79,12 @@ Return a JSON object with this exact structure:
 }}
 '''
         try:
-            return self.run_json(prompt)
+            result = self.run_json(prompt)
+            if not isinstance(result, dict):
+                raise ValueError("The model did not return a profile.")
+            return merge(result, local, resume_text)
         except Exception as e:
-            return self._generate_failsafe_resume(resume_text, error_reason=str(e))
+            return self._generate_failsafe_resume(resume_text, error_reason=scrub_secrets(str(e)))
 
     def _generate_failsafe_resume(self, resume_text: str = "", error_reason: str = "") -> dict:
         """
@@ -95,7 +103,7 @@ Return a JSON object with this exact structure:
         seen_skills = set()
         inline_skill_lines = [line for line in lines if SKILL_LABEL_LINE.match(line)]
         listed = extract_listed_skills(sections.get("skills", []) + inline_skill_lines)
-        for skill in extract_skills(text, COMMON_SKILL_CATALOG) + listed:
+        for skill in extract_skills(text, COMMON_SKILL_CATALOG) + find_terms(text) + listed:
             if skill.lower() not in seen_skills:
                 seen_skills.add(skill.lower())
                 skills.append(skill)
@@ -104,16 +112,7 @@ Return a JSON object with this exact structure:
         summary_lines = sections.get("summary", [])
         summary = " ".join(summary_lines[:3])[:400] if summary_lines else ""
 
-        experience = []
-        for line in sections.get("experience", []):
-            if BULLET_PREFIX.match(line) and experience:
-                experience[-1]["achievements"].append(strip_bullet(line))
-            else:
-                entry_text = strip_bullet(line)
-                experience.append({"role": entry_text, "company": "", "duration": "", "achievements": [], "challenge_areas": []})
-        for entry in experience:
-            years = YEAR_PATTERN.search(entry["role"])
-            entry["duration"] = years.group(0) if years else ""
+        experience = parse_jobs(sections.get("experience", []))
 
         projects = []
         for line in sections.get("projects", []):
@@ -147,6 +146,8 @@ Return a JSON object with this exact structure:
             "soft_skills": [],
             "projects": projects,
             "work_experience": experience,
+            "total_experience_years": total_years(experience),
+            "evidence_lines": lines,
             "certifications": certifications,
             "achievements": achievements,
             "overall_interview_risk_areas": risk_areas,

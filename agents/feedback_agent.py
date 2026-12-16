@@ -1,5 +1,12 @@
 import json
+import math
 from agents.base_agent import BaseAgent
+from utils.heuristic_extractors import skill_in_text
+
+
+def _same_topic(a: str, b: str) -> bool:
+    """Whole tokens only: a gap in 'Java' says nothing about 'JavaScript', nor 'C' about 'Docker'."""
+    return a.lower() == b.lower() or skill_in_text(a, b) or skill_in_text(b, a)
 
 class FeedbackAgent(BaseAgent):
     def __init__(self, api_key: str = None):
@@ -27,11 +34,11 @@ class FeedbackAgent(BaseAgent):
         for g in fit_profile.get("critical_gaps", []):
             name = g.get("skill_or_area", "") if isinstance(g, dict) else str(g)
             if name:
-                fit_gaps.add(name.lower().strip())
+                fit_gaps.add(name.strip())
         for row in fit_profile.get("requirements_matrix", []):
             stat = str(row.get("status", "")).lower()
             if "missing" in stat or "gap" in stat:
-                req = str(row.get("requirement", "")).lower().strip()
+                req = str(row.get("requirement", "")).strip()
                 if req:
                     fit_gaps.add(req)
 
@@ -39,10 +46,10 @@ class FeedbackAgent(BaseAgent):
         for m in fit_profile.get("strong_matches", []):
             name = m.get("skill_or_area", "") if isinstance(m, dict) else str(m)
             if name:
-                fit_strengths.add(name.lower().strip())
+                fit_strengths.add(name.strip())
         for row in fit_profile.get("requirements_matrix", []):
             if "matched" in str(row.get("status", "")).lower():
-                req = str(row.get("requirement", "")).lower().strip()
+                req = str(row.get("requirement", "")).strip()
                 if req:
                     fit_strengths.add(req)
 
@@ -99,8 +106,8 @@ class FeedbackAgent(BaseAgent):
             cat = info["category"]
 
             # Evaluate fit deficit
-            is_fit_gap = any(fg in t_lower or t_lower in fg for fg in fit_gaps if fg)
-            is_fit_strength = any(fs in t_lower or t_lower in fs for fs in fit_strengths if fs)
+            is_fit_gap = any(_same_topic(fg, t_name) for fg in fit_gaps)
+            is_fit_strength = any(_same_topic(fs, t_name) for fs in fit_strengths)
 
             # Evaluate test deficit
             test_data = test_topic_map.get(t_lower)
@@ -188,9 +195,11 @@ class FeedbackAgent(BaseAgent):
             if value is None or isinstance(value, bool):
                 continue
             try:
-                return float(str(value).strip().rstrip("%")), False
+                number = float(str(value).strip().rstrip("%"))
             except ValueError:
                 continue
+            if math.isfinite(number):
+                return min(100.0, max(0.0, number)), False
         return 65.0, True
 
     @staticmethod

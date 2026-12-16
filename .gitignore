@@ -81,3 +81,6 @@ build/windows/installer/wails_tools.nsh
 docs/ATS_REVERSE_ENGINEERING_REPORT.md
 frontend/wailsjs/
 frontend/package.json.md5
+
+# Downloaded matching models
+build/models/

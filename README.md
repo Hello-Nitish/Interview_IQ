@@ -147,9 +147,17 @@ python scripts/build_sidecar.py
 ```powershell
 wails build
 ```
-The result is `build/bin/InterviewIQ.exe` with its `sidecar/` folder. Keep the two together. Copying or zipping that pair gives a portable app that needs no Python on the target machine. The build is not code-signed, so Windows SmartScreen warns on first run.
-
-A packaged app keeps its data in `%LOCALAPPDATA%\InterviewIQ`. Scanned-PDF OCR is left out unless you build with `--with-ocr`.
+The result is `build/bin/InterviewIQ.exe` with its `sidecar/` folder. Keep the two together: copying
+or zipping that pair gives a portable app that needs no Python on the target machine (Windows 10 or 11
+with the WebView2 runtime). The build is not code-signed, so Windows SmartScreen warns on first run.
+On the first run, choose "More info", then "Run anyway". Check the installer before running it, using
+`Get-FileHash build\bin\InterviewIQ-amd64-installer.exe -Algorithm SHA256`; the SHA-256 of the current build is
+`21f4cef746d14bbbf7cf5cfda8387ad043c0e1c79af50ee0fdf58acfaae1d35b`.
+A packaged app keeps its data in `%LOCALAPPDATA%\InterviewIQ`. Scanned-PDF OCR is left out unless you
+build with `--with-ocr`. A better engine, OCRia-nano, is used first when installed: `pip install liteparse`, then
+`lit models pull ocria-nano`. For a release build that reads scans, run `python scripts/build_sidecar.py --with-ocria`
+(adds about 100 MB). The OCRia-nano model is licensed for research and education use; this project is for student
+research and not commercial. Its licence and `THIRD_PARTY_NOTICES.txt` are installed in the app folder.
 
 For a Windows installer, also install [NSIS](https://nsis.sourceforge.io/) and put `makensis` on PATH:
 ```powershell

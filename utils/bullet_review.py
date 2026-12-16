@@ -40,6 +40,11 @@ DUTY = re.compile(r"\b(?:responsible for|in charge of|duties included|tasked wit
 ROLE_OR_DATE_LINE = re.compile(
     r"(?:\b(?:19|20)\d{2}\b.*(?:present|current|\b(?:19|20)\d{2}\b))|^\S.*\|\s*\S.*\b(?:19|20)\d{2}\b",
     re.IGNORECASE)
+# A marked line is a role line only when it is short and ends in a date range or uses '|'.
+MARKED_ROLE_LINE = re.compile(
+    r"\||(?:19|20)\d{2}\s*(?:[-\u2013\u2014]|to)\s*(?:[A-Za-z]+\.?\s+)?(?:(?:19|20)\d{2}|present|current)\)?\s*$",
+    re.IGNORECASE)
+MAX_ROLE_WORDS = 10
 MAX_WORDS = 35
 MIN_WORDS = 5
 MAX_BULLETS = 30
@@ -69,7 +74,10 @@ def extract_bullets(resume_text: str) -> List[str]:
         body = strip_bullet(line)
         words = body.split()
         is_bullet = body != line.strip()
-        if not body or ROLE_OR_DATE_LINE.search(body):
+        if not body:
+            continue
+        if ROLE_OR_DATE_LINE.search(body) and (
+                not is_bullet or (len(words) <= MAX_ROLE_WORDS and MARKED_ROLE_LINE.search(body))):
             continue
         if not is_bullet and len(words) < 8:
             continue  # a short unmarked line is usually a role or company name
