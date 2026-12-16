@@ -418,7 +418,7 @@ OTHER_JD_HEADING = re.compile(
     r"what we offer|who we are|role summary|job description|about the role|compensation|salary)\b",
     re.IGNORECASE)
 LEADING_CONNECTOR = re.compile(r"^(?:plus|and|or|as well as|including)\s+", re.IGNORECASE)
-YEARS_PREFIX = re.compile(r"^\d+\+?\s*(?:years?|yrs?)\s*(?:of\s*)?(?:experience\s*)?(?:in\s*|with\s*)?", re.IGNORECASE)
+YEARS_PREFIX = re.compile(r"^\d+\+?\s*(?:years?|yrs?)\b\s*(?:of\s*)?(?:experience\s*)?(?:in\s*|with\s*)?", re.IGNORECASE)
 
 
 def _requirement_items(text: str, whole_line: bool) -> List[str]:

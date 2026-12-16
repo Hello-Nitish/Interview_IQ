@@ -2,6 +2,7 @@ import json
 import math
 from agents.base_agent import BaseAgent
 from utils.model_guard import for_model, person_in
+from utils import semantic
 from utils.requirements_extra import cite, other_evidence, partly
 from utils.heuristic_extractors import DEGREE_PATTERN, extract_years_of_experience, requirement_matches
 
@@ -210,9 +211,15 @@ Return a JSON object with this exact structure:
                 quote = cite(req_name, resume_profile) if matched else None
                 if quote:
                     evidence = f"Present: line {quote['line']}: \"{quote['text']}\""
+                verdict = "Met" if matched else "Partly" if partly(req_name, resume_profile) else "Not shown"
+                if verdict == "Not shown":
+                    near = semantic.suggest(req_name, resume_profile.get("evidence_lines") or [])
+                    if near:
+                        verdict = "Check by hand"
+                        evidence = f"Check: line {near[0]} may show this: \"{near[1]}\""
                 req_matrix.append({
                     "evidence_line": quote["line"] if quote else None,
-                    "verdict": "Met" if matched else "Partly" if partly(req_name, resume_profile) else "Not shown",
+                    "verdict": verdict,
                     "requirement": req_name,
                     "requirement_subtitle": context or ("Core requirement" if category == "Mandatory" else "Preferred requirement"),
                     "category": category,
