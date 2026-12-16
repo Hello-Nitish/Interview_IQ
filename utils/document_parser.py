@@ -12,6 +12,7 @@ Every result has the same keys. On success, 'layout' describes how the text was 
 original file's problems (icon glyphs, curly quotes).
 """
 
+from utils.markup_text import html_text, odt_text, rtf_text
 import io
 import os
 import re
@@ -54,6 +55,8 @@ def _result(success: bool, filename: str, ext: str, text: str = "", page_count: 
     return out
 
 
+MARKUP_READERS = {".html": html_text, ".htm": html_text, ".rtf": rtf_text, ".odt": odt_text}
+
 class DocumentParser:
     """Document parser for candidate resumes and job descriptions."""
 
@@ -77,6 +80,9 @@ class DocumentParser:
                 warnings.extend(layout.get("warnings", []))
             elif ext == ".docx":
                 text, page_count, layout = cls._extract_docx(file_bytes)
+            elif ext in MARKUP_READERS:
+                text, page_count = MARKUP_READERS[ext](file_bytes), 1
+                layout = {"engine": ext[1:]}
             else:
                 text, page_count = cls._extract_plaintext(file_bytes)
                 layout = {"engine": "plaintext"}
