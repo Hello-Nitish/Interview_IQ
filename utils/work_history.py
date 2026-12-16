@@ -59,6 +59,7 @@ def _title_company(parts: List[str]) -> Tuple[str, str]:
 
 
 def parse_jobs(lines: List[str]) -> List[Dict[str, Any]]:
+    lines = [line.replace("**", "").replace("__", "") for line in lines]  # markdown emphasis
     plain = [i for i, line in enumerate(lines) if not _BULLET.match(line)]
     dated = [i for i in plain if date_span(lines[i])]
     headers: List[Tuple[List[int], Optional[Tuple[int, int, str]]]] = []

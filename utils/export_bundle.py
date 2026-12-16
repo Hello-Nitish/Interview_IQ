@@ -58,6 +58,15 @@ def build_session_document(session_id: str, state: Dict[str, Any], redact_contac
                            include_source: bool = False) -> Dict[str, Any]:
     keys = EXPORT_KEYS + (SOURCE_KEYS if include_source else ())
     body = {k: state[k] for k in keys if k in state and state[k] not in (None, {}, [])}
+    if not include_source:  # the profile keeps every resume line for evidence quotes
+        profile = body.get("profile")
+        if isinstance(profile, dict):
+            body["profile"] = {k: v for k, v in profile.items() if k != "evidence_lines"}
+        fit = body.get("fit_report")
+        if isinstance(fit, dict) and isinstance(fit.get("requirements_matrix"), list):
+            body["fit_report"] = {**fit, "requirements_matrix": [
+                {**r, "evidence_or_gap": f"Present: line {r['evidence_line']} of the resume."} if r.get("evidence_line") else r
+                for r in fit["requirements_matrix"] if isinstance(r, dict)]}
     if redact_contact:
         body = redact(body)
     return {

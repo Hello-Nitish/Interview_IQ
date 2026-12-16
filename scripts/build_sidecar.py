@@ -48,6 +48,7 @@ def main() -> int:
         "--collect-data", "docx", "--collect-data", "pdfplumber",
         # speech_recognition ships its FLAC encoder as a data file; transcription fails without it.
         "--collect-data", "speech_recognition",
+        "--collect-all", "tokenizers",
         "--hidden-import", "uvicorn.logging", "--hidden-import", "uvicorn.loops.auto",
         "--hidden-import", "uvicorn.protocols.http.auto", "--hidden-import", "uvicorn.lifespan.on",
         "--exclude-module", "streamlit", "--exclude-module", "tkinter", "--exclude-module", "matplotlib",
