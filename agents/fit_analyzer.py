@@ -2,7 +2,7 @@ import json
 import math
 from agents.base_agent import BaseAgent
 from utils.model_guard import for_model, person_in
-from utils.requirements_extra import other_evidence
+from utils.requirements_extra import cite, other_evidence, partly
 from utils.heuristic_extractors import DEGREE_PATTERN, extract_years_of_experience, requirement_matches
 
 class FitAnalyzerAgent(BaseAgent):
@@ -201,11 +201,18 @@ Return a JSON object with this exact structure:
                     matched, evidence = True, found
                 elif matched:
                     evidence = f"Present: resume lists a matching skill or project tool for {req_name}."
+                elif partly(req_name, resume_profile):
+                    evidence = f"Partly: the resume shows {', '.join(partly(req_name, resume_profile))} only."
                 elif category == "Mandatory":
                     evidence = f"Missing: no matching skill, tool or project found in the resume for {req_name}."
                 else:
                     evidence = f"Not evidenced: {req_name} is not mentioned in the resume."
+                quote = cite(req_name, resume_profile) if matched else None
+                if quote:
+                    evidence = f"Present: line {quote['line']}: \"{quote['text']}\""
                 req_matrix.append({
+                    "evidence_line": quote["line"] if quote else None,
+                    "verdict": "Met" if matched else "Partly" if partly(req_name, resume_profile) else "Not shown",
                     "requirement": req_name,
                     "requirement_subtitle": context or ("Core requirement" if category == "Mandatory" else "Preferred requirement"),
                     "category": category,

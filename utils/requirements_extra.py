@@ -78,3 +78,24 @@ def other_evidence(item: Any, name: str, resume: Dict[str, Any]) -> Optional[str
             if not NEGATED_LINE.search(line) and skill_in_text(name, line):
                 return f"Present: resume says \"{line.strip()[:100]}\"."
     return None
+
+
+def cite(name: str, resume: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The first resume line that states the requirement, preferring work lines over a skills list."""
+    lines = resume.get("evidence_lines") or []
+    wanted = find_terms(name) or ([name] if len(name.split()) <= 4 else [])
+    hits = [(i, line) for i, line in enumerate(lines, 1) if not NEGATED_LINE.search(line)
+            and any(t in find_terms(line) or skill_in_text(t, line) for t in wanted)]
+    if not hits:
+        return None
+    number, line = next((h for h in hits if h[1].lstrip().startswith(("-", "*", "\u2022"))), hits[0])
+    return {"line": number, "text": line.strip()[:160]}
+
+
+def partly(name: str, resume: Dict[str, Any]) -> List[str]:
+    """For a requirement naming several skills: the ones the resume does show."""
+    terms = find_terms(name)
+    if len(terms) < 2:
+        return []
+    held = set(find_terms("\n".join(resume.get("evidence_lines") or [])))
+    return [t for t in terms if t in held]
