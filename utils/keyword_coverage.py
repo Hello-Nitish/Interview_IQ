@@ -47,7 +47,8 @@ OR_WORD = re.compile(r"\bor\b", re.IGNORECASE)
 
 
 def _tokens(text: str) -> List[str]:
-    return TOKEN.findall((text or "").lower())
+    # A lone "#" is a markdown marker, which the resume side has already had removed.
+    return [t for t in TOKEN.findall((text or "").lower()) if any(c.isalnum() for c in t)]
 
 
 def _stem(token: str) -> str:

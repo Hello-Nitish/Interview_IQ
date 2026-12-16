@@ -438,6 +438,8 @@ def _requirement_items(text: str, whole_line: bool) -> List[str]:
         years = YEARS_PREFIX.match(part.strip())
         item = YEARS_PREFIX.sub("", part.strip()).strip().rstrip(".").strip()
         item = LEADING_CONNECTOR.sub("", item).strip()
+        if years and item.lower() in ("", "experience", "of experience", "work experience"):
+            item = label          # '6+ years of experience' is itself the requirement
         limit = 160 if whole_line else 70
         if 2 <= len(item) <= limit and "@" not in item and any(ch.isalpha() for ch in item):
             min_years = int(re.match(r"\d+", years.group(0)).group(0)) if years else None
