@@ -1,6 +1,7 @@
 import json
 import math
 from agents.base_agent import BaseAgent
+from utils.model_guard import for_model, person_in
 from utils.requirements_extra import other_evidence
 from utils.heuristic_extractors import DEGREE_PATTERN, extract_years_of_experience, requirement_matches
 
@@ -19,7 +20,7 @@ class FitAnalyzerAgent(BaseAgent):
 Perform a strategic placement fit analysis between the candidate profile and the target job description.
 
 CANDIDATE RESUME PROFILE:
-{json.dumps(resume_profile, indent=2)}
+{json.dumps(for_model(resume_profile, person_in(resume_profile)), indent=2)}
 
 TARGET JOB DESCRIPTION PROFILE:
 {json.dumps(jd_profile, indent=2)}
