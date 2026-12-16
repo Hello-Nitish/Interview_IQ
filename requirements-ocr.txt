@@ -3,4 +3,11 @@
 # Without it, scanned PDFs are reported to the user with a clear message instead of being read.
 #
 #   pip install -r requirements.txt -r requirements-ocr.txt
+#
+# Better, and used first when present: OCRia-nano through LiteParse (about 90 MB). It is not listed
+# here because the model has its own licence: it limits use by organisations above US$2 million in
+# revenue or funding and for services that compete with LlamaParse, and it must be passed on under
+# the same terms. Read the LICENSE that `lit models pull` installs, then:
+#   pip install liteparse
+#   lit models pull ocria-nano
 rapidocr_onnxruntime>=1.4.4

@@ -5,7 +5,7 @@ Phase E: delete stored candidate data and apply a retention period.
 What counts as candidate data: the sessions table and everything that cascades from it
 (fit evaluations, test attempts, readiness reports, snapshots, curriculum plans), the session JSON
 files in data/sessions, and the Gemini response cache (model output derived from resume text).
-The users table is not touched.
+A user row (name, email) is removed once it has no session left.
 
 Retention: once a retention period has been chosen in settings, sessions not updated for that many
 days are deleted when the sidecar starts. 90 days is the suggested value, but nothing is deleted
@@ -23,6 +23,7 @@ from typing import Any, Dict, List
 
 from utils.audit_log import audit
 from utils.database import DatabaseManager
+from utils.gemini_cache import GeminiCache
 from utils.session_manager import SessionManager
 
 DEFAULT_RETENTION_DAYS = 90
@@ -63,6 +64,11 @@ def set_retention_days(days: int) -> int:
     return days
 
 
+def _forget_orphan_users(conn) -> None:
+    conn.execute("DELETE FROM users WHERE user_id NOT IN "
+                 "(SELECT user_id FROM sessions WHERE user_id IS NOT NULL)")
+
+
 def _remove_file(session_id: str) -> bool:
     path = os.path.join(SessionManager.SESSIONS_DIR, session_id + ".json")
     try:
@@ -80,6 +86,7 @@ def delete_session(session_id: str) -> Dict[str, Any]:
     with DatabaseManager.get_connection() as conn:
         cur = conn.execute("DELETE FROM sessions WHERE session_id = ?", (session_id,))
         in_db = cur.rowcount > 0
+        _forget_orphan_users(conn)
     in_file = _remove_file(session_id)
     result = {"session_id": session_id, "deleted": in_db or in_file, "database": in_db, "file": in_file}
     if result["deleted"]:
@@ -126,6 +133,9 @@ def delete_all() -> Dict[str, Any]:
     with DatabaseManager.get_connection() as conn:
         sessions = conn.execute("DELETE FROM sessions").rowcount
         cache = conn.execute("DELETE FROM api_response_cache").rowcount
+        conn.execute("DELETE FROM users")
+    GeminiCache.clear()          # the in-memory copy
+    DatabaseManager.compact()    # deleted text otherwise stays readable in the file
     files = 0
     sessions_dir = SessionManager.SESSIONS_DIR
     if os.path.isdir(sessions_dir):

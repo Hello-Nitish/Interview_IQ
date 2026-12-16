@@ -9,6 +9,7 @@ import base64
 import json
 import logging
 import os
+import re
 import sys
 from typing import Any, Dict, Optional
 
@@ -57,6 +58,7 @@ from utils.audit_log import audit
 from utils.bullet_review import review_bullets
 from utils import data_retention, export_bundle, rubric_packs, webhook
 from utils.keyword_coverage import analyze_keyword_coverage
+from utils.session_manager import SessionManager
 
 # Global token storage
 EXPECTED_BEARER_TOKEN: Optional[str] = None
@@ -108,11 +110,25 @@ async def read_json_body(request: Request) -> dict:
         return {}
     try:
         body = json.loads(raw.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):
         raise RequestBodyError(JSONResponse({"error": "Request body must be valid JSON"}, status_code=400))
     if not isinstance(body, dict):
         raise RequestBodyError(JSONResponse({"error": "Request body must be a JSON object"}, status_code=400))
     return body
+
+
+def wrong_type(body: dict, expected: type, *names: str) -> Optional[JSONResponse]:
+    """A 400 for the first named field that is present but not of the expected type.
+
+    Checked before anything is stored: a bad value kept in the orchestrator state broke
+    every later request that read it.
+    """
+    for name in names:
+        value = body.get(name)
+        if value is not None and not isinstance(value, expected):
+            kind = "a JSON object" if expected is dict else "a string"
+            return JSONResponse({"error": f"{name} must be {kind}"}, status_code=400)
+    return None
 
 
 # ----------------------------------------------------------------------
@@ -178,6 +194,9 @@ async def run_onboarding(request: Request) -> JSONResponse:
         body = await read_json_body(request)
     except RequestBodyError as e:
         return e.response
+    bad = wrong_type(body, str, "resume_text", "jd_text", "api_key")
+    if bad:
+        return bad
     resume_text = body.get("resume_text", "")
     jd_text = body.get("jd_text", "")
 
@@ -186,8 +205,13 @@ async def run_onboarding(request: Request) -> JSONResponse:
 
     api_key = body.get("api_key")
     if api_key:
+        if body.get("consent") is not True:
+            return JSONResponse({"error": "Consent is required before a Gemini key is used."}, status_code=400)
         GLOBAL_ORCHESTRATOR.set_api_key(api_key)
 
+    # Every onboarding is a new evaluation. Reusing the id overwrote the previous candidate
+    # and handed their test results to the next one.
+    GLOBAL_ORCHESTRATOR.session_id, GLOBAL_ORCHESTRATOR.state = SessionManager.new_session()
     GLOBAL_ORCHESTRATOR.ingest_data(resume_text, jd_text)
     profile = GLOBAL_ORCHESTRATOR.run_resume_review()
     jd_analysis = GLOBAL_ORCHESTRATOR.run_jd_analysis()
@@ -217,6 +241,9 @@ async def run_fit_analysis(request: Request) -> JSONResponse:
         body = await read_json_body(request)
     except RequestBodyError as e:
         return e.response
+    bad = wrong_type(body, dict, "profile", "jd_analysis")
+    if bad:
+        return bad
     profile = body.get("profile") or GLOBAL_ORCHESTRATOR.state.get("profile")
     jd_analysis = body.get("jd_analysis") or GLOBAL_ORCHESTRATOR.state.get("jd_analysis")
 
@@ -239,6 +266,9 @@ async def run_question_bank(request: Request) -> JSONResponse:
         body = await read_json_body(request)
     except RequestBodyError as e:
         return e.response
+    bad = wrong_type(body, dict, "jd_analysis", "profile", "fit_report")
+    if bad:
+        return bad
     jd_analysis = body.get("jd_analysis") or GLOBAL_ORCHESTRATOR.state.get("jd_analysis")
     profile = body.get("profile") or GLOBAL_ORCHESTRATOR.state.get("profile")
     fit_report = body.get("fit_report") or GLOBAL_ORCHESTRATOR.state.get("fit_report")
@@ -265,6 +295,9 @@ async def run_online_test(request: Request) -> JSONResponse:
         body = await read_json_body(request)
     except RequestBodyError as e:
         return e.response
+    bad = wrong_type(body, dict, "question_bank", "jd_analysis")
+    if bad:
+        return bad
     qb = body.get("question_bank") or GLOBAL_ORCHESTRATOR.state.get("question_bank")
     jd_analysis = body.get("jd_analysis") or GLOBAL_ORCHESTRATOR.state.get("jd_analysis")
 
@@ -290,7 +323,13 @@ async def score_online_test(request: Request) -> JSONResponse:
         body = await read_json_body(request)
     except RequestBodyError as e:
         return e.response
+    bad = wrong_type(body, dict, "user_answers")
+    if bad:
+        return bad
     test_questions = body.get("test_questions")
+    if test_questions is not None and not (
+            isinstance(test_questions, list) and all(isinstance(q, dict) for q in test_questions)):
+        return JSONResponse({"error": "test_questions must be a list of objects"}, status_code=400)
     if not test_questions and "online_test" in GLOBAL_ORCHESTRATOR.state:
         test_questions = GLOBAL_ORCHESTRATOR.state["online_test"].get("questions", [])
 
@@ -301,6 +340,10 @@ async def score_online_test(request: Request) -> JSONResponse:
     agent = OnlineTestAgent(api_key=GLOBAL_ORCHESTRATOR.api_key)
     test_results = agent.score_test(test_questions, user_answers)
     GLOBAL_ORCHESTRATOR.state["test_results"] = test_results
+    if GLOBAL_ORCHESTRATOR.state.get("profile"):  # a real evaluation: keep the attempt with it
+        SessionManager.save_session(GLOBAL_ORCHESTRATOR.session_id, GLOBAL_ORCHESTRATOR.state)
+        DatabaseManager.record_test_attempt(GLOBAL_ORCHESTRATOR.session_id, 1,
+                                            {"questions": test_questions}, test_results, user_answers)
     return JSONResponse({"status": "success", "test_results": test_results})
 
 
@@ -313,6 +356,9 @@ async def run_feedback(request: Request) -> JSONResponse:
         body = await read_json_body(request)
     except RequestBodyError as e:
         return e.response
+    bad = wrong_type(body, dict, "fit_report", "test_results") or wrong_type(body, str, "candidate_name")
+    if bad:
+        return bad
     fit_report = body.get("fit_report") or GLOBAL_ORCHESTRATOR.state.get("fit_report") or GLOBAL_ORCHESTRATOR.state.get("fit_data")
     test_results = body.get("test_results") or GLOBAL_ORCHESTRATOR.state.get("test_results")
     name = body.get("candidate_name") or GLOBAL_ORCHESTRATOR.state.get("profile", {}).get("name", "Candidate")
@@ -338,6 +384,9 @@ async def run_curriculum(request: Request) -> JSONResponse:
         body = await read_json_body(request)
     except RequestBodyError as e:
         return e.response
+    bad = wrong_type(body, dict, "feedback", "jd_analysis")
+    if bad:
+        return bad
     feedback = body.get("feedback") or GLOBAL_ORCHESTRATOR.state.get("feedback")
     jd_analysis = body.get("jd_analysis") or GLOBAL_ORCHESTRATOR.state.get("jd_analysis") or GLOBAL_ORCHESTRATOR.state.get("jd_data")
 
@@ -362,10 +411,13 @@ async def toggle_curriculum_task(request: Request) -> JSONResponse:
         body = await read_json_body(request)
     except RequestBodyError as e:
         return e.response
+    bad = wrong_type(body, str, "session_id")
+    if bad:
+        return bad
     sess_id = body.get("session_id") or GLOBAL_ORCHESTRATOR.session_id
     try:
         day_num = int(body.get("day_number", 1))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return JSONResponse({"error": "day_number must be an integer"}, status_code=400)
     task_id = str(body.get("task_id", ""))
     completed = bool(body.get("completed", False))
@@ -436,6 +488,9 @@ async def semantic_similarity(request: Request) -> JSONResponse:
         return e.response
     query = body.get("query", "")
     candidates = body.get("candidates", [])
+    if not isinstance(query, str) or not isinstance(candidates, list) or not all(
+            isinstance(c, str) for c in candidates):
+        return JSONResponse({"error": "query must be a string and candidates a list of strings"}, status_code=400)
 
     embed_eng = get_embeddings_engine()
     ranked = embed_eng.rank_matches(query, candidates)
@@ -451,6 +506,9 @@ async def export_pdf(request: Request) -> JSONResponse:
         body = await read_json_body(request)
     except RequestBodyError as e:
         return e.response
+    bad = wrong_type(body, str, "type", "candidate_name", "role_title") or wrong_type(body, dict, "fit_report")
+    if bad:
+        return bad
     doc_type = body.get("type", "fit_report")
 
     if doc_type == "fit_report":
@@ -459,11 +517,14 @@ async def export_pdf(request: Request) -> JSONResponse:
             return JSONResponse({"error": "No fit report to export. Run the fit analysis first."}, status_code=400)
         cand_name = body.get("candidate_name") or (GLOBAL_ORCHESTRATOR.state.get("profile") or {}).get("name") or "Candidate"
         role_t = body.get("role_title") or (GLOBAL_ORCHESTRATOR.state.get("jd_analysis") or {}).get("role_title") or "Target Role"
-        pdf_bytes = PDFDossierExporter.generate_fit_report_pdf(
-            fit_data=fit_report,
-            candidate_name=cand_name,
-            role_title=role_t,
-        )
+        try:
+            pdf_bytes = PDFDossierExporter.generate_fit_report_pdf(
+                fit_data=fit_report,
+                candidate_name=cand_name,
+                role_title=role_t,
+            )
+        except (TypeError, ValueError, AttributeError):
+            return JSONResponse({"error": "The fit report has fields in an unexpected form."}, status_code=400)
     else:
         if not GLOBAL_ORCHESTRATOR.state:
             return JSONResponse({"error": "No analysis to export. Run the pipeline first."}, status_code=400)
@@ -472,7 +533,8 @@ async def export_pdf(request: Request) -> JSONResponse:
             combined_state["fit_data"] = combined_state["fit_report"]
         if "profile" in combined_state:
             combined_state["resume_data"] = combined_state["profile"]
-            combined_state["candidate_name"] = combined_state["profile"].get("name", "Candidate")
+            profile = combined_state["profile"]
+            combined_state["candidate_name"] = profile.get("candidate_name") or profile.get("name") or "Candidate"
         if "jd_analysis" in combined_state:
             combined_state["jd_data"] = combined_state["jd_analysis"]
         pdf_bytes = PDFDossierExporter.generate_dossier_pdf(combined_state)
@@ -496,6 +558,8 @@ async def list_sessions(request: Request) -> JSONResponse:
         offset = int(request.query_params.get("offset", 0))
     except ValueError:
         return JSONResponse({"error": "limit and offset must be integers"}, status_code=400)
+    if not (-2**31 <= limit < 2**31 and -2**31 <= offset < 2**31):
+        return JSONResponse({"error": "limit and offset are out of range"}, status_code=400)
     sessions = DatabaseManager.list_sessions(limit=limit, offset=offset)
     return JSONResponse({
         "sessions": sessions,
@@ -529,7 +593,7 @@ async def load_session(request: Request) -> JSONResponse:
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024          # decoded document size cap
 MAX_REQUEST_BYTES = 16 * 1024 * 1024         # raw body cap (base64 adds ~33%)
-ALLOWED_DOCUMENT_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
+ALLOWED_DOCUMENT_EXTENSIONS = {".pdf", ".docx", ".txt", ".md", ".html", ".htm", ".rtf", ".odt"}
 
 
 async def parse_document(request: Request) -> JSONResponse:
@@ -562,6 +626,11 @@ async def parse_document(request: Request) -> JSONResponse:
             body = await request.json()
         except Exception:
             body = {}
+        if not isinstance(body, dict):
+            return JSONResponse({"error": "Request body must be a JSON object"}, status_code=400)
+        bad = wrong_type(body, str, "filename", "doc_type", "file_base64")
+        if bad:
+            return bad
         filename = body.get("filename", "document.pdf")
         doc_type = body.get("doc_type", "resume")
         raw_b64 = body.get("file_base64", "")
@@ -577,7 +646,7 @@ async def parse_document(request: Request) -> JSONResponse:
 
     ext = os.path.splitext(filename)[1].lower()
     if ext not in ALLOWED_DOCUMENT_EXTENSIONS:
-        return JSONResponse({"error": "Unsupported file type. Upload a PDF, DOCX, TXT or MD file."}, status_code=415)
+        return JSONResponse({"error": "Unsupported file type. Upload a PDF, DOCX, ODT, RTF, HTML, TXT or MD file."}, status_code=415)
     if not file_bytes:
         return JSONResponse({"error": "No file content detected"}, status_code=400)
     if len(file_bytes) > MAX_UPLOAD_BYTES:
@@ -729,7 +798,7 @@ async def retention_settings(request: Request) -> JSONResponse:
             return e.response
         try:
             data_retention.set_retention_days(body.get("days"))
-        except (TypeError, ValueError) as e:
+        except (TypeError, ValueError, OverflowError) as e:
             return JSONResponse({"error": str(e)}, status_code=400)
     setting = data_retention.get_retention()
     preview = data_retention.preview_purge(setting["days"]) if setting["days"] > 0 else None
@@ -773,6 +842,9 @@ async def webhook_settings(request: Request) -> JSONResponse:
             body = await read_json_body(request)
         except RequestBodyError as e:
             return e.response
+        bad = wrong_type(body, str, "url", "secret")
+        if bad:
+            return bad
         try:
             return JSONResponse(webhook.save_settings(str(body.get("url") or "").strip(),
                                                       body.get("secret") if "secret" in body else None))
@@ -905,7 +977,37 @@ if os.path.exists(dist_path):
 # origin would let any website the user visits read saved candidate sessions.
 LOCAL_ORIGIN_REGEX = r"^(https?://(localhost|127\.0\.0\.1)(:\d+)?|wails://wails|http://wails\.localhost(:\d+)?)$"
 
+LOCAL_HOST_NAMES = {"127.0.0.1", "localhost", "wails.localhost", "[::1]"}
+
+
+class LocalCallerMiddleware:
+    """Refuses requests addressed to another host name, or API calls from another site.
+
+    CORS only stops a page from reading a reply. A DNS name pointed at 127.0.0.1 is
+    "same origin" to the browser and could read the token from the served page, and a
+    plain form-style POST from any site still reaches the handler.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            headers = {k.lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
+            host = headers.get(b"host", "")
+            name = host.rsplit(":", 1)[0] if not host.endswith("]") else host
+            origin = headers.get(b"origin")
+            if (host and name.lower() not in LOCAL_HOST_NAMES) or (
+                    origin and scope["path"].startswith("/api/")
+                    and not re.match(LOCAL_ORIGIN_REGEX, origin)):
+                await JSONResponse({"error": "This service only answers local requests."},
+                                   status_code=403)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
 middleware = [
+    Middleware(LocalCallerMiddleware),
     Middleware(
         CORSMiddleware,
         allow_origin_regex=LOCAL_ORIGIN_REGEX,

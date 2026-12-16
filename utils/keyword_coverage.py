@@ -47,7 +47,8 @@ OR_WORD = re.compile(r"\bor\b", re.IGNORECASE)
 
 
 def _tokens(text: str) -> List[str]:
-    return TOKEN.findall((text or "").lower())
+    # A lone "#" is a markdown marker, which the resume side has already had removed.
+    return [t for t in TOKEN.findall((text or "").lower()) if any(c.isalnum() for c in t)]
 
 
 def _stem(token: str) -> str:
@@ -118,6 +119,8 @@ def _resume_lines_with_sections(lines: List[str]) -> List[Dict[str, Any]]:
         key = _heading_key(line)
         if key is not None:
             current = key
+            # A heading such as 'Internship' is still evidence of that word.
+            out.append({"index": idx, "section": key, "text": line})
             continue
         if _closes_section(line):
             # Same rule as split_sections: multi-word caps lines and known headings close the section.

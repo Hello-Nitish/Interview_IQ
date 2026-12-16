@@ -26,12 +26,21 @@ CONTACT_KEYS = {"email", "emails", "phone", "phones", "linkedin", "github", "por
                 "address", "contact", "contact_info", "location_address"}
 EMAIL = re.compile(r"[\w.+-]{1,64}@[\w-]{1,255}\.[\w.-]{1,255}")
 PHONE = re.compile(r"\+?\d[\d\s().-]{8,}\d")
+PROFILE_URL = re.compile(r"(?:https?://)?(?:www\.)?(?:linkedin\.com/in|github\.com)/[\w%.\-/]+", re.I)
 MAX_SESSIONS = 200
+
+
+def _scrub_number(match) -> str:
+    groups = re.findall(r"\d+", match.group(0))
+    years = [g for g in groups if re.fullmatch(r"(?:19|20)\d\d", g)]
+    dates = len(years) >= 2 and all(g in years or len(g) <= 2 for g in groups)  # "2015-2019 2020-2024"
+    return "[phone removed]" if not dates and sum(map(len, groups)) >= 10 else match.group(0)
 
 
 def _scrub_text(text: str) -> str:
     text = EMAIL.sub("[email removed]", text)
-    return PHONE.sub(lambda m: "[phone removed]" if sum(c.isdigit() for c in m.group(0)) >= 10 else m.group(0), text)
+    text = PROFILE_URL.sub("[profile removed]", text)
+    return PHONE.sub(_scrub_number, text)
 
 
 def redact(value: Any) -> Any:
@@ -49,6 +58,15 @@ def build_session_document(session_id: str, state: Dict[str, Any], redact_contac
                            include_source: bool = False) -> Dict[str, Any]:
     keys = EXPORT_KEYS + (SOURCE_KEYS if include_source else ())
     body = {k: state[k] for k in keys if k in state and state[k] not in (None, {}, [])}
+    if not include_source:  # the profile keeps every resume line for evidence quotes
+        profile = body.get("profile")
+        if isinstance(profile, dict):
+            body["profile"] = {k: v for k, v in profile.items() if k != "evidence_lines"}
+        fit = body.get("fit_report")
+        if isinstance(fit, dict) and isinstance(fit.get("requirements_matrix"), list):
+            body["fit_report"] = {**fit, "requirements_matrix": [
+                {**r, "evidence_or_gap": f"Present: line {r['evidence_line']} of the resume."} if r.get("evidence_line") else r
+                for r in fit["requirements_matrix"] if isinstance(r, dict)]}
     if redact_contact:
         body = redact(body)
     return {
@@ -67,7 +85,8 @@ def _state_for_pdf(state: Dict[str, Any]) -> Dict[str, Any]:
         combined["fit_data"] = combined["fit_report"]
     if isinstance(combined.get("profile"), dict):
         combined["resume_data"] = combined["profile"]
-        combined["candidate_name"] = combined["profile"].get("name", combined.get("candidate_name", "Candidate"))
+        combined["candidate_name"] = (combined["profile"].get("candidate_name") or combined["profile"].get("name")
+                                      or combined.get("candidate_name") or "Candidate")
     if "jd_analysis" in combined:
         combined["jd_data"] = combined["jd_analysis"]
     return combined

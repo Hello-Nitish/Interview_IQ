@@ -12,6 +12,7 @@ Every result has the same keys. On success, 'layout' describes how the text was 
 original file's problems (icon glyphs, curly quotes).
 """
 
+from utils.markup_text import html_text, odt_text, rtf_text
 import io
 import os
 import re
@@ -28,7 +29,8 @@ SMART_QUOTE_MAP = {"\u201c": '"', "\u201d": '"', "\u201e": '"', "\u2018": "'", "
 BULLET_CHARS = "\u2022\u25cf\u25aa\u25a0\u25e6\u25cb\u25c6\u25c7\u25ba\u25b6\u27a4\u27a2\u2713\u2714\u2610\u25ab\u2023\u2043\u2219\u00b7*\u2013\u2014"
 LEADING_BULLET = re.compile(r"^[ \t]*[" + re.escape(BULLET_CHARS) + r"][ \t]*", re.MULTILINE)
 INLINE_SEPARATOR = re.compile(r"[ \t]+[\u2022\u25cf\u25aa\u00b7\u2219][ \t]+")
-LINE_WRAP_HYPHEN = re.compile(r"([A-Za-z]{2,})-\n[ \t]*([a-z]{2,})")
+# The lookbehind stops the search restarting inside a long run of letters (quadratic time).
+LINE_WRAP_HYPHEN = re.compile(r"(?<![A-Za-z])([A-Za-z]{2,})-\n[ \t]*([a-z]{2,})")
 PAGE_NUMBER_LINE = re.compile(r"^(?:page\s*)?\d{1,3}(?:\s*(?:of|/)\s*\d{1,3})?$", re.IGNORECASE)
 MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 
@@ -53,6 +55,8 @@ def _result(success: bool, filename: str, ext: str, text: str = "", page_count: 
     return out
 
 
+MARKUP_READERS = {".html": html_text, ".htm": html_text, ".rtf": rtf_text, ".odt": odt_text}
+
 class DocumentParser:
     """Document parser for candidate resumes and job descriptions."""
 
@@ -76,6 +80,9 @@ class DocumentParser:
                 warnings.extend(layout.get("warnings", []))
             elif ext == ".docx":
                 text, page_count, layout = cls._extract_docx(file_bytes)
+            elif ext in MARKUP_READERS:
+                text, page_count = MARKUP_READERS[ext](file_bytes), 1
+                layout = {"engine": ext[1:]}
             else:
                 text, page_count = cls._extract_plaintext(file_bytes)
                 layout = {"engine": "plaintext"}
@@ -239,8 +246,11 @@ class DocumentParser:
 
     @classmethod
     def _extract_plaintext(cls, file_bytes: bytes) -> tuple:
-        """Decodes raw text/markdown bytes with UTF-8 and Latin-1 fallbacks."""
-        for enc in ("utf-8", "utf-8-sig", "latin-1", "cp1252"):
+        """Decodes text/markdown bytes: UTF-16 by its byte-order mark, then UTF-8, Windows-1252, Latin-1."""
+        encodings = ("utf-8-sig", "cp1252", "latin-1")
+        if file_bytes.startswith((b"\xff\xfe", b"\xfe\xff")):
+            encodings = ("utf-16",) + encodings
+        for enc in encodings:
             try:
                 return file_bytes.decode(enc), 1
             except UnicodeDecodeError:
@@ -268,6 +278,8 @@ class DocumentParser:
         clean = UNMAPPED_GLYPH.sub("", clean)
         clean = ZERO_WIDTH.sub("", clean)
         clean = unicodedata.normalize("NFKC", clean)
+        # Collapsed first: the patterns below take quadratic time on a long run of spaces.
+        clean = re.sub(r"[ \t]+", " ", clean)
         stats["smart_quotes"] = sum(clean.count(q) for q in SMART_QUOTE_MAP)
         for curly, straight in SMART_QUOTE_MAP.items():
             clean = clean.replace(curly, straight)
@@ -276,12 +288,6 @@ class DocumentParser:
         clean = INLINE_SEPARATOR.sub(" | ", clean)
         stats["rejoined_words"] = len(LINE_WRAP_HYPHEN.findall(clean))
         clean = LINE_WRAP_HYPHEN.sub(r"\1\2", clean)
-        clean = re.sub(r"[ \t]+", " ", clean)
         clean = re.sub(r" *\n *", "\n", clean)
         clean = re.sub(r"\n{3,}", "\n\n", clean)
         return clean.strip(), stats
-
-    @classmethod
-    def _normalize_text(cls, text: str) -> str:
-        """Backwards-compatible wrapper: cleaned text only."""
-        return cls._normalize_with_stats(text)[0]

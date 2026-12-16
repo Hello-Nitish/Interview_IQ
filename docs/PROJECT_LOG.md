@@ -1731,3 +1731,26 @@ Executed the complete user-mandated Multi-Agent Orchestration Framework:
 - **Fixed:** phone read from a year range; skill "R" read from an initial; OCR headings and names without spaces; a missing education heading; everyday words selecting the wrong rubric pack.
 - **Report:** `docs/RUBRIC_PACK_REVIEW.md`. AI review only; the packs stay drafts.
 - **Open:** real resumes; a practitioner's review of the packs; OCR word spacing.
+
+## 2026-12-12 — OCRia-nano as the first OCR engine
+
+- **Requested:** add LlamaIndex's OCRia-nano-1.5. Installed `liteparse` 2.23.3 (hash matched PyPI) and pulled the model (77.6 MB, in `%LOCALAPPDATA%\liteparse`).
+- **Measured:** on 8 synthetic scans, exact words 99.8% against 28.8% for RapidOCR (which drops spaces), 1.4 s against 5.0 s a page. Synthetic pages only; real scans untested.
+- **Added:** `utils/ocr.py` tries OCRia when installed, then RapidOCR. `tests/test_ocr_engines.py`. 420 tests OK.
+- **Bundled (owner decided, knowing the licence):** `build_sidecar.py --with-ocria` adds LiteParse and the model (+102 MB). The installer shows `THIRD_PARTY_NOTICES.txt` for acceptance and installs the model licence. Packaged scans read with the bundled model only (checked with the user profile hidden). Installer 167 MB, portable zip 200 MB.
+- **Licence risk to watch:** use is barred above US$2 million revenue or funding, and for a "Competing Service" (document parsing, OCR or text extraction products). InterviewIQ's resume upload could be read as the latter; ask LlamaIndex if it is offered to others.
+
+## 2026-12-13 — production audit and fixes
+
+Three read-only audits (scoring, API, UI and desktop shell), then fixes with regression tests
+(`tests/test_offline_exam.py`, `tests/test_regressions_api_audit.py`, `tests/test_regressions_scoring_audit.py`).
+
+- Exam without a Gemini key: 30 distinct general-judgement questions, labelled as such in the app
+  (was four finance questions repeated for every role).
+- Each onboarding starts a new session; the app clears the previous candidate's screens and exam clock.
+- Sidecar refuses other host names and origins; delete-all also removes names, emails and cached replies.
+- PDF export handles very long and non-Latin text.
+- Scoring: a requirement naming several skills needs all of them unless worded as a choice. This lowers
+  some Fit scores (the sample pair goes from 60% to 40%).
+- Desktop: no console window, engine stops with the app, a message appears if it cannot start,
+  packaged engine output goes to `%LOCALAPPDATA%\InterviewIQ\sidecar.log`.

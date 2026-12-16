@@ -707,7 +707,7 @@
                 <span class="text-xs font-semibold text-slate-700">Click to upload Resume (.pdf, .docx, .txt) or drop here</span>
                 <span class="text-[10px] text-slate-400 mt-0.5">Automated deep text extraction with zero data leakage</span>
               </div>
-              <input type="file" id="resumeFileInput" accept=".pdf,.docx,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'resume')" />
+              <input type="file" id="resumeFileInput" accept=".pdf,.docx,.odt,.rtf,.html,.htm,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'resume')" />
             </div>
 
             <div id="resumeFileBadge" class="hidden items-center justify-between px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-800">
@@ -745,7 +745,7 @@
                 <span class="text-xs font-semibold text-slate-700">Click to upload JD (.pdf, .docx, .txt) or drop here</span>
                 <span class="text-[10px] text-slate-400 mt-0.5">Automated role benchmarks and mandatory skill extraction</span>
               </div>
-              <input type="file" id="jdFileInput" accept=".pdf,.docx,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'jd')" />
+              <input type="file" id="jdFileInput" accept=".pdf,.docx,.odt,.rtf,.html,.htm,.txt,.md" class="hidden" onchange="handleDocumentUpload(this.files[0], 'jd')" />
             </div>
 
             <div id="jdFileBadge" class="hidden items-center justify-between px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-800">
@@ -758,13 +758,10 @@
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
               </button>
             </div>
-              <button onclick="clearUploadedDocument('jd')" class="p-1 hover:bg-indigo-100 rounded text-indigo-600 transition shrink-0" title="Clear uploaded JD">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-              </button>
-            </div>
 
             <textarea id="jdInput" rows="11" class="w-full bg-white border border-slate-200 rounded-lg p-3 text-xs font-mono text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition resize-none flex-1 leading-relaxed" placeholder="Paste target Job Description including requirements, mandatory stack, and company details..."></textarea>
           </div>
+        </div>
 
 
         <!-- Action Control Bar -->
@@ -815,18 +812,20 @@
         </div>
 
         <!-- Keyword coverage: deterministic, explainable, not part of the fit score -->
+        <div id="whatWeReadPanel" class="ent-card p-4 hidden"></div>
+        <div id="verdictPanel" class="ent-card p-4 hidden"></div>
         <div id="keywordCoveragePanel" class="ent-card p-4 hidden"></div>
         <div id="contentScorePanel" class="ent-card p-4 hidden"></div>
         <div id="bulletReviewPanel" class="ent-card p-4 hidden"></div>
         <div id="rubricPanel" class="ent-card p-4 hidden"></div>
 
         <!-- 4 Key Performance Indicator Decks -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
           
           <!-- Card 1: Technical Match -->
           <div class="ent-card p-4 flex items-center gap-3.5">
-            <div id="techMatchRing" class="score-dial shrink-0" style="--value: 85;">
-              <span id="techMatchPct" class="text-sm font-bold font-mono text-blue-700">85%</span>
+            <div id="techMatchRing" class="score-dial shrink-0" style="--value: 0;">
+              <span id="techMatchPct" class="text-sm font-bold font-mono text-blue-700">--</span>
             </div>
             <div class="min-w-0 flex-1">
               <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider font-mono truncate">Technical Capability</div>
@@ -922,11 +921,11 @@
         <div class="ent-card p-5 bg-gradient-to-r from-slate-50 to-white">
           <div class="flex items-center gap-2 mb-2">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-500 font-mono">Corporate Intelligence Context</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono">Awaiting analysis</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono" id="cultureSource">Awaiting analysis</span>
           </div>
           <h3 id="cultureCompanyTitle" class="text-sm font-bold text-slate-900">Leadership Principles & Cultural Archetype</h3>
           <p id="cultureCompanyNarrative" class="text-xs text-slate-600 mt-1 leading-relaxed">
-            Target company enforces rigorous technical bar-raising with high autonomy, customer obsession, and empirical metric defense. Candidate exhibits strong bias for action in distributed systems.
+            Run the analysis to see company context.
           </p>
         </div>
 
@@ -1155,13 +1154,13 @@
         <!-- Composite Score Hero Banner -->
         <div class="ent-card p-6 flex flex-col md:flex-row items-center justify-between gap-6 bg-gradient-to-r from-blue-50/40 via-white to-white">
           <div class="flex items-center gap-6">
-            <div class="score-dial w-24 h-24" id="compositeRing" style="--value: 80;">
-              <span id="compositeScore" class="text-2xl font-bold font-mono text-slate-900">80%</span>
+            <div class="score-dial w-24 h-24" id="compositeRing" style="--value: 0;">
+              <span id="compositeScore" class="text-2xl font-bold font-mono text-slate-900">--</span>
               <span class="text-[9px] uppercase font-bold text-blue-700 font-mono">Readiness</span>
             </div>
             <div>
               <div class="text-[10px] font-mono text-blue-700 uppercase tracking-wider font-bold">Composite Placement Verdict</div>
-              <h2 id="compositeVerdict" class="text-lg font-bold text-slate-900 mt-0.5">High Placement Probability (Offer Track)</h2>
+              <h2 id="compositeVerdict" class="text-lg font-bold text-slate-900 mt-0.5">Needs a fit analysis and an exam result</h2>
               <p class="text-xs text-slate-500 mt-1 max-w-md font-mono">
                 Formula: <span class="font-bold text-blue-700">0.45 × FitScore + 0.55 × TestScore</span>
               </p>
@@ -1191,67 +1190,6 @@
               <span class="text-xs font-mono font-bold text-slate-600">Fit: <span id="labelFitWeight">45</span>%</span>
               <input type="range" id="weightSlider" min="10" max="90" value="45" oninput="adjustWeights(this.value)" class="w-28 accent-blue-600 cursor-pointer" />
               <span class="text-xs font-mono font-bold text-slate-600">Test: <span id="labelTestWeight">55</span>%</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Multi-Dimensional Competency Rubric (Ashby / Greenhouse Pattern) -->
-        <div class="ent-card p-5 space-y-4">
-          <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-            <div>
-              <h3 class="text-sm font-bold text-slate-900">Multi-Dimensional Candidate Scorecard</h3>
-              <p class="text-xs text-slate-500">Evaluated competency dimensions with L5 benchmark guide</p>
-            </div>
-            <span class="text-xs font-mono text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 font-semibold">L5 Target Baseline: 75%</span>
-          </div>
-
-          <div class="space-y-3">
-            <!-- Dim 1 -->
-            <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span class="font-medium text-slate-800">System Architecture & Concurrency</span>
-                <span class="font-mono font-bold text-slate-500">--</span>
-              </div>
-              <div class="relative w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-blue-600 rounded-full" style="width: 0%"></div>
-                <div class="absolute top-0 bottom-0 left-[75%] w-0.5 bg-indigo-500 z-10" title="L5 Target Benchmark"></div>
-              </div>
-            </div>
-
-            <!-- Dim 2 -->
-            <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span class="font-medium text-slate-800">Data Modeling & Persistence Performance</span>
-                <span class="font-mono font-bold text-slate-500">--</span>
-              </div>
-              <div class="relative w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-emerald-600 rounded-full" style="width: 0%"></div>
-                <div class="absolute top-0 bottom-0 left-[75%] w-0.5 bg-indigo-500 z-10"></div>
-              </div>
-            </div>
-
-            <!-- Dim 3 -->
-            <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span class="font-medium text-slate-800">API Contract Design & Resiliency</span>
-                <span class="font-mono font-bold text-slate-500">--</span>
-              </div>
-              <div class="relative w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-blue-600 rounded-full" style="width: 0%"></div>
-                <div class="absolute top-0 bottom-0 left-[75%] w-0.5 bg-indigo-500 z-10"></div>
-              </div>
-            </div>
-
-            <!-- Dim 4 -->
-            <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span class="font-medium text-slate-800">Behavioral STAR Delivery & Leadership</span>
-                <span class="font-mono font-bold text-slate-500">--</span>
-              </div>
-              <div class="relative w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-amber-500 rounded-full" style="width: 0%"></div>
-                <div class="absolute top-0 bottom-0 left-[75%] w-0.5 bg-indigo-500 z-10"></div>
-              </div>
             </div>
           </div>
         </div>
@@ -1963,7 +1901,30 @@
       clearAnalysisState();
     }
 
+    // Containers the renderers fill. A renderer with no data returns early, so each one is put
+    // back to its markup here; otherwise the previous candidate stays on screen.
+    const PRISTINE = ["qbList", "qbCountAll", "qbCountTech", "qbCountBehav", "qbCountArch", "qbCountCode",
+      "techMatchPct", "techMatchScore", "listDirectMatch", "listAdjacent", "listMissing", "listFoundational",
+      "countDirectMatch", "countAdjacent", "countMissing", "countFoundational", "activeMcqCard",
+      "examGridPalette", "answeredRatioText", "curriculumList", "curriculumProgressText"]
+      .map((id) => [id, document.getElementById(id)?.cloneNode(true)]);
+
+    function resetViews() {
+      stopExamTimer();
+      PRISTINE.forEach(([id, original]) => {
+        const el = document.getElementById(id);
+        if (el && original) el.replaceChildren(...original.cloneNode(true).childNodes);
+      });
+      document.getElementById("techMatchRing")?.style.setProperty("--value", 0);
+      const bar = document.getElementById("curriculumProgressBar");
+      if (bar) bar.style.width = "0%";
+      appState.userAnswers = {};
+      appState.flaggedQuestions = {};
+      appState.currentMcqIndex = 0;
+    }
+
     function clearAnalysisState() {
+      resetViews();
       appState.profile = null;
       appState.jdAnalysis = null;
       appState.cultureFit = null;
@@ -1974,8 +1935,6 @@
       appState.rubricPack = null;
       appState.questionBank = null;
       appState.onlineTest = null;
-      appState.userAnswers = {};
-      appState.flaggedQuestions = {};
       appState.testResults = null;
       appState.feedback = null;
       appState.curriculum = null;
@@ -2046,9 +2005,10 @@
         const onboardRes = await apiFetch(`${API_BASE}/api/pipeline/onboard`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ resume_text: resume, jd_text: jd, api_key: appState.apiKey }),
+          body: JSON.stringify({ resume_text: resume, jd_text: jd, api_key: appState.apiKey, consent: !!appState.apiKey }),
         }).then(readJson);
 
+        clearAnalysisState();   // a new candidate starts with empty screens
         appState.profile = onboardRes.profile;
         appState.jdAnalysis = onboardRes.jd_analysis;
         syncRoleLabel();
@@ -2128,9 +2088,11 @@
         document.getElementById("badgeStep3").textContent = `${appState.questionBank?.questions?.length || 0} Qs`;
         showToast("Fast Track Analysis Complete", "success");
         loadPastSessionsList();
+        return true;
       } catch (err) {
         hideLoading();
         showToast("Error running analysis: " + err.message, "danger");
+        return false;
       }
     }
 
@@ -2145,7 +2107,7 @@
 
       showLoading("Executing Full Multi-Agent Pipeline (Steps 1 to 6)...");
       try {
-        await runFastTrack();
+        if (!(await runFastTrack())) return;
 
         showLoading("Generating 30-MCQ Timed Examination...");
         const testRes = await apiFetch(`${API_BASE}/api/pipeline/online-test`, {
@@ -2176,8 +2138,16 @@
       setText("fitCandidateName", appState.profile?.candidate_name || "Candidate");
       setText("fitCandidateRole", appState.profile ? "From uploaded resume" : "Awaiting analysis");
       setText("fitTargetRole", appState.jdAnalysis?.role_title || "Awaiting analysis");
-      setText("fitCompanyName", appState.jdAnalysis?.company_name || "Awaiting analysis");
+      setText("fitCompanyName", appState.jdAnalysis ? (appState.jdAnalysis.company_name !== "Target Enterprise" && appState.jdAnalysis.company_name || "Not named") : "Awaiting analysis");
       const culture = appState.cultureFit;
+      // "Target Enterprise" is the analyser's placeholder for a description that names no company.
+      const named = (name) => (name && name !== "Target Enterprise" ? name : "");
+      const firm = named(culture?.canonical_name);
+      setText("cultureCompanyNarrative", firm
+        ? [culture.culture_motto, culture.evaluation_framework].filter(Boolean).join(" · ")
+        : "No company was identified in the job description.");
+      setText("cultureCompanyTitle", firm ? `${firm}: principles and interview style` : "Leadership Principles & Cultural Archetype");
+      setText("cultureSource", !firm ? "Not available" : culture.is_generic ? "General principles, not company research" : "Company profile");
       if (culture && typeof culture.culture_fit_score === "number") {
         setText("fitCultureScore", `${culture.culture_fit_score}% Match`);
         setText("fitCultureVerdict", culture.verdict || "High Alignment");
@@ -2342,7 +2312,7 @@
           return `
             <li class="py-1.5 border-b border-slate-100 last:border-0">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-medium text-slate-800 min-w-0 truncate">${escapeHtml(k.keyword)}</span>
+                <span class="text-xs font-medium text-slate-800 min-w-0 break-words">${escapeHtml(k.keyword)}</span>
                 <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${badge}">${label}</span>
               </div>
               ${terms}${note}
@@ -2372,12 +2342,76 @@
       panel.classList.remove("hidden");
     }
 
+    // Both panels are built with textContent only: every value comes from the resume or the server.
+    function panelNode(tag, cls, text) {
+      const node = document.createElement(tag);
+      node.className = cls;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function renderWhatWeRead() {
+      const panel = document.getElementById("whatWeReadPanel");
+      if (!panel) return;
+      panel.replaceChildren();
+      const p = appState.profile;
+      panel.classList.toggle("hidden", !p);
+      if (!p) return;
+      const el = panelNode;
+      panel.appendChild(el("h2", "text-sm font-bold text-slate-900", "What we read from the resume"));
+      panel.appendChild(el("p", "text-[11px] text-slate-500 mt-0.5",
+        "Check this first. If something is wrong or missing here, the verdicts below are built on it."));
+      const years = p.total_experience_years;
+      panel.appendChild(el("div", "text-xs text-slate-800 mt-2",
+        `${p.candidate_name || "Name not found"} · ${years == null ? "experience not dated" : years + " years in dated jobs"}`));
+      const jobs = el("ul", "mt-2 flex flex-col gap-1 text-xs text-slate-700");
+      (p.work_experience || []).forEach((j) => jobs.appendChild(el("li", "",
+        [j.role, j.company, j.duration].filter(Boolean).join(" · ") || "Untitled entry")));
+      panel.appendChild(jobs);
+      panel.appendChild(el("div", "text-xs text-slate-600 mt-2 break-words",
+        `Skills: ${(p.technical_skills || []).join(", ") || "none found"}`));
+    }
+
+    const VERDICT_STYLE = {
+      "Met": "bg-emerald-50 text-emerald-700 border-emerald-200",
+      "Partly": "bg-amber-50 text-amber-700 border-amber-200",
+      "Check by hand": "bg-blue-50 text-blue-700 border-blue-200",
+      "Not shown": "bg-rose-50 text-rose-700 border-rose-200",
+    };
+
+    function renderVerdicts() {
+      const panel = document.getElementById("verdictPanel");
+      if (!panel) return;
+      panel.replaceChildren();
+      const rows = appState.fitReport?.requirements_matrix;
+      const has = Array.isArray(rows) && rows.length > 0;
+      panel.classList.toggle("hidden", !has);
+      if (!has) return;
+      const el = panelNode;
+      panel.appendChild(el("h2", "text-sm font-bold text-slate-900", "Requirement by requirement"));
+      const list = el("ul", "mt-1 flex flex-col");
+      rows.forEach((r) => {
+        const verdict = VERDICT_STYLE[r.verdict] ? r.verdict : (r.status === "Matched" ? "Met" : "Not shown");
+        const item = el("li", "py-2 border-b border-slate-100 last:border-0");
+        const head = el("div", "flex items-start justify-between gap-2");
+        head.appendChild(el("span", "text-xs font-medium text-slate-800 min-w-0 break-words",
+          `${r.requirement}${r.category === "Mandatory" ? "" : " (preferred)"}`));
+        head.appendChild(el("span", `text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${VERDICT_STYLE[verdict]}`, verdict));
+        item.appendChild(head);
+        item.appendChild(el("div", "text-[11px] text-slate-500 mt-0.5 break-words", r.evidence_or_gap || ""));
+        list.appendChild(item);
+      });
+      panel.appendChild(list);
+    }
+
     function renderFitReport() {
       renderFitHeaderCards();
       renderKeywordCoverage();
       renderContentScore();
       renderBulletReview();
       renderRubricPanel();
+      renderWhatWeRead();
+      renderVerdicts();
       const fit = appState.fitReport;
       if (!fit) return;
 
@@ -2495,13 +2529,13 @@
 
               <!-- STAR Model Content -->
               <div id="starContent_${idx}" class="text-xs text-slate-800 font-sans leading-relaxed bg-white p-3 rounded border border-slate-200 shadow-2xs">
-                ${escapeHtml(q.situation || q.model_answer || 'Candidate should articulate system context, architectural constraints, key trade-offs evaluated, and measurable performance results achieved.')}
+                ${escapeHtml(q.situation || 'The candidate should set out the context, constraints, choices weighed and measurable results.')}
               </div>
               
               <!-- Follow-up Probing Questions -->
               <div class="p-2.5 rounded bg-blue-50/60 border-l-4 border-blue-600 text-slate-700 text-xs">
                 <span class="font-bold font-mono text-blue-900 text-[10px] uppercase block mb-0.5">Interviewer Probing Probes:</span>
-                "What alternatives did you reject and why? How would this architecture scale if throughput increased 10x?"
+                "What alternatives did you reject and why? What would you do differently if the workload were ten times larger?"
               </div>
             </div>
           </details>
@@ -2549,7 +2583,7 @@
     function copyQuestionText(idx) {
       const q = appState.questionBank?.questions?.[idx];
       if (q) {
-        navigator.clipboard.writeText(`${q.question}\n\nModel Answer: ${q.model_answer}`);
+        navigator.clipboard.writeText(`${q.question}\n\nWhat to look for: ${q.situation || "Not provided"}`);
         showToast("Question copied to clipboard", "success");
       }
     }
@@ -2574,13 +2608,13 @@
       if (el) {
         let text = "";
         if (aspect === "situation") {
-          text = q.situation || "Context & Challenge: Candidate should describe the production architectural problem, latency constraints, and operational stakes.";
+          text = q.situation || "Context: the candidate should describe the problem, its constraints and what was at stake.";
         } else if (aspect === "task") {
-          text = q.task || "Engineering Responsibility: Candidate should state explicit performance SLA goals, ownership boundaries, and requirements.";
+          text = q.task || "Responsibility: the candidate should state their own goals, what they owned and what was required.";
         } else if (aspect === "action") {
-          text = q.action || "Technical Implementation: Concrete algorithms, concurrency patterns, cache invalidation strategies, and rejected alternatives.";
+          text = q.action || "Action: the concrete steps the candidate took, the methods used and the alternatives rejected.";
         } else if (aspect === "result") {
-          text = q.result || "Quantifiable ROI: Measurable throughput gain (e.g. 45k req/sec), latency reduction, zero data loss, or business impact.";
+          text = q.result || "Result: a measurable outcome such as time saved, errors reduced, revenue or user impact.";
         }
         el.textContent = text;
         el.classList.remove("star-content-fade");
@@ -2590,13 +2624,13 @@
     }
 
     // Render Online Test with Spatial 30-Question Grid Palette
-    function renderOnlineTest() {
+    function renderOnlineTest({ startClock = true } = {}) {
       const test = appState.onlineTest;
       if (!test || !test.questions) return;
 
       renderActiveMcqCard();
       renderExamGridPalette();
-      startExamTimer();
+      if (startClock) startExamTimer();
     }
 
     function renderActiveMcqCard() {
@@ -2640,6 +2674,13 @@
         </div>
       `;
 
+      // Offline questions test general judgement, not the role's subject. Say so beside the score.
+      if (test.is_failsafe) {
+        const note = document.createElement("div");
+        note.className = "text-[11px] text-amber-700 pb-2";
+        note.textContent = "No Gemini key: these are general working-judgement questions labelled by topic. They do not test subject knowledge.";
+        container.prepend(note);
+      }
       updateAnsweredRatio();
     }
 
@@ -2702,6 +2743,8 @@
     }
 
     function selectAnswer(qIdx, optLetter) {
+      // A reopened, unsubmitted exam starts its clock at the first answer.
+      if (!appState.examTimerInterval && !appState.testResults) startExamTimer();
       appState.userAnswers[qIdx] = optLetter;
       renderActiveMcqCard();
       renderExamGridPalette();
@@ -2728,8 +2771,20 @@
       if (el) el.textContent = `${answered}/30 Answered · ${flagged} Flagged · ${remaining} Left`;
     }
 
+    const TIMER_CLASS = document.getElementById("examTimer")?.parentElement.className;
+
+    function stopExamTimer() {
+      clearInterval(appState.examTimerInterval);
+      appState.examTimerInterval = null;
+      const timerEl = document.getElementById("examTimer");
+      if (timerEl) {
+        timerEl.textContent = "30:00";
+        timerEl.parentElement.className = TIMER_CLASS;
+      }
+    }
+
     function startExamTimer() {
-      if (appState.examTimerInterval) clearInterval(appState.examTimerInterval);
+      stopExamTimer();
       appState.examSecondsLeft = 1800;
       appState.examTimerInterval = setInterval(() => {
         appState.examSecondsLeft--;
@@ -2751,7 +2806,13 @@
     }
 
     async function submitTestAnswers() {
-      if (appState.examTimerInterval) clearInterval(appState.examTimerInterval);
+      if (!appState.onlineTest?.questions?.length) {
+        showToast("There is no exam to score. Run the analysis first.", "warning");
+        return;
+      }
+      if (appState.submitting) return;
+      appState.submitting = true;
+      clearInterval(appState.examTimerInterval);
       showLoading("Scoring Examination & Synthesizing Unified Diagnostics...");
 
       try {
@@ -2796,6 +2857,8 @@
       } catch (err) {
         hideLoading();
         showToast("Scoring error: " + err.message, "danger");
+      } finally {
+        appState.submitting = false;
       }
     }
 
@@ -2916,7 +2979,7 @@
               <span class="text-[10px] font-mono font-bold text-blue-700 uppercase tracking-wider">Day ${dIdx + 1} Module</span>
               <h3 class="text-sm font-bold text-slate-900 mt-0.5">${escapeHtml(day.theme || day.title || 'Technical Drill')}</h3>
             </div>
-            <span class="text-xs font-mono text-slate-500 px-2.5 py-0.5 rounded bg-slate-100 shrink-0 font-medium">${escapeHtml(day.duration_hours || 2)} Hours</span>
+            <span class="text-xs font-mono text-slate-500 px-2.5 py-0.5 rounded bg-slate-100 shrink-0 font-medium">${escapeHtml(day.time_allocation_hours || day.duration_hours || 2)} Hours</span>
           </div>
           <div class="space-y-2 pt-1">
             ${tasks.map((task, tIdx) => {
@@ -3428,8 +3491,8 @@
             btn.onclick = () => loadSessionData(s.session_id);
             const rawName = s.candidate_name || s.session_id || "Candidate";
             const initials = rawName.split(" ").filter(Boolean).map(n => n[0]).join("").slice(0, 2).toUpperCase() || "C";
-            const scoreVal = s.composite_score || (s.fit_match ? Math.round(s.fit_match) : null);
-            const scoreHtml = scoreVal ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 shrink-0 ml-1.5">${escapeHtml(scoreVal)}%</span>` : "";
+            const scoreVal = s.latest_percentage == null ? null : Math.round(s.latest_percentage);
+            const scoreHtml = scoreVal ? `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 shrink-0 ml-1.5">Test ${escapeHtml(scoreVal)}%</span>` : "";
             btn.innerHTML = `
               <div class="flex items-center gap-2 min-w-0 flex-1">
                 <div class="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600 shrink-0 font-mono">
@@ -3463,6 +3526,7 @@
       try {
         const res = await apiFetch(`${API_BASE}/api/sessions/${sessionId}`).then(readJson);
         if (res.state) {
+          clearAnalysisState();   // nothing from the candidate on screen may carry over
           appState.sessionId = sessionId;
           appState.profile = res.state.profile;
           appState.jdAnalysis = res.state.jd_analysis;
@@ -3477,7 +3541,7 @@
           appState.curriculumChecked = new Set((res.curriculum_progress && res.curriculum_progress.checked_items) || []);
           renderFitReport();
           renderQuestionBank();
-          renderOnlineTest();
+          renderOnlineTest({ startClock: false });   // opening a record must not start an exam
           renderDiagnostics();
           renderCurriculum();
           hideLoading();
@@ -3493,21 +3557,7 @@
     function startNewEvaluation() {
       if (confirm("Start a new candidate evaluation? Current view will be reset to Step 1.")) {
         appState.sessionId = `session_${Date.now()}`;
-        appState.profile = null;
-        appState.jdAnalysis = null;
-        appState.fitReport = null;
-        appState.questionBank = null;
-        appState.onlineTest = null;
-        appState.testResults = null;
-        appState.feedback = null;
-        appState.curriculum = null;
-      appState.curriculumChecked = new Set();
-        appState.userAnswers = {};
-        appState.flaggedQuestions = {};
-        for (let i = 1; i <= 6; i++) {
-          const b = document.getElementById(`badgeStep${i}`);
-          if (b) b.textContent = i === 1 ? "Active" : "--";
-        }
+        clearAnalysisState();
         switchStep(1);
         showToast("New evaluation session initialized", "info");
       }
@@ -3523,18 +3573,27 @@
       if (d.close) d.close(); else d.removeAttribute("open");
     }
 
+    // The topic the feedback ranks as most urgent, if an exam has been scored.
+    function weakestTopic() {
+      const rows = appState.feedback?.unified_topic_readiness || [];
+      const worst = rows.find((r) => r.is_dual_weakness) || rows.find((r) => /High/.test(r.priority || ""));
+      return worst?.topic || worst?.topic_name || "Not yet assessed";
+    }
+
     function generateCalendarInvite() {
       const name = appState.profile?.candidate_name || "Candidate";
       const role = appState.jdAnalysis?.role_title || "Technical Candidate";
+      // A week from today at 10:00 UTC; the recipient moves it as needed.
+      const day = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
       const icsData = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
         "PRODID:-//InterviewIQ Enterprise//Placement Assessment//EN",
         "BEGIN:VEVENT",
         `SUMMARY:Technical Round 2 Bar-Raiser: ${name} (${role})`,
-        `DESCRIPTION:Candidate Evaluation Briefing: Technical fit match ${appState.fitReport?.technical_match_pct ?? 0}%. Dual-weakness focus: ${appState.feedback?.weakest_skill || 'System Architecture'}.`,
-        "DTSTART:20261125T100000Z",
-        "DTEND:20261125T110000Z",
+        `DESCRIPTION:Candidate Evaluation Briefing: Technical fit match ${appState.fitReport?.technical_match_pct ?? 0}%. Dual-weakness focus: ${weakestTopic()}.`,
+        `DTSTART:${day}T100000Z`,
+        `DTEND:${day}T110000Z`,
         "STATUS:CONFIRMED",
         "END:VEVENT",
         "END:VCALENDAR"
@@ -3553,9 +3612,9 @@
     function copyEmailSummary() {
       const name = appState.profile?.candidate_name || "Candidate";
       const role = appState.jdAnalysis?.role_title || "Target Role";
-      const score = document.getElementById("compositeScore").textContent || "80%";
+      const score = document.getElementById("compositeScore").textContent;
       const fit = appState.fitReport?.technical_match_pct ?? 0;
-      const weakest = appState.feedback?.weakest_skill || "Advanced Concurrency";
+      const weakest = weakestTopic();
 
       const emailText = `Subject: Candidate Assessment Briefing — ${name} (${role})\n\nDear Hiring Committee,\n\nPlease find the automated evaluation summary for ${name} for the position of ${role}:\n\n- Overall Composite Placement Score: ${score}\n- Technical Capability Match: ${fit}%\n- Priority Remediation Area: ${weakest}\n- Hiring Recommendation: ${document.getElementById("compositeVerdict").textContent}\n\nFull evaluation dossier and 7-day curriculum are available in the InterviewIQ Enterprise portal.\n\nBest regards,\nInterviewIQ Automated Recruitment System`;
 

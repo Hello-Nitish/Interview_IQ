@@ -10,3 +10,4 @@ SpeechRecognition>=3.10.0
 numpy>=1.24.0
 starlette>=1.6.0
 uvicorn>=0.52.4
+tokenizers>=0.21,<0.23
