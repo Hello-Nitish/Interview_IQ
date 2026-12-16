@@ -593,7 +593,7 @@ async def load_session(request: Request) -> JSONResponse:
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024          # decoded document size cap
 MAX_REQUEST_BYTES = 16 * 1024 * 1024         # raw body cap (base64 adds ~33%)
-ALLOWED_DOCUMENT_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
+ALLOWED_DOCUMENT_EXTENSIONS = {".pdf", ".docx", ".txt", ".md", ".html", ".htm", ".rtf", ".odt"}
 
 
 async def parse_document(request: Request) -> JSONResponse:
@@ -646,7 +646,7 @@ async def parse_document(request: Request) -> JSONResponse:
 
     ext = os.path.splitext(filename)[1].lower()
     if ext not in ALLOWED_DOCUMENT_EXTENSIONS:
-        return JSONResponse({"error": "Unsupported file type. Upload a PDF, DOCX, TXT or MD file."}, status_code=415)
+        return JSONResponse({"error": "Unsupported file type. Upload a PDF, DOCX, ODT, RTF, HTML, TXT or MD file."}, status_code=415)
     if not file_bytes:
         return JSONResponse({"error": "No file content detected"}, status_code=400)
     if len(file_bytes) > MAX_UPLOAD_BYTES:
