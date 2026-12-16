@@ -119,6 +119,8 @@ def _resume_lines_with_sections(lines: List[str]) -> List[Dict[str, Any]]:
         key = _heading_key(line)
         if key is not None:
             current = key
+            # A heading such as 'Internship' is still evidence of that word.
+            out.append({"index": idx, "section": key, "text": line})
             continue
         if _closes_section(line):
             # Same rule as split_sections: multi-word caps lines and known headings close the section.
