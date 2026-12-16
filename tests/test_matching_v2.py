@@ -45,5 +45,21 @@ class MatchingTests(unittest.TestCase):
         self.assertIsNone(other_evidence(ask, ask["requirement"], {"total_experience_years": 2.0}))
 
 
+class EvidenceTests(unittest.TestCase):
+    RESUME = {"evidence_lines": ["Skills", "Python, Docker", "- Built services in Python"],
+              "technical_skills": ["Python", "Docker"]}
+
+    def test_a_met_verdict_quotes_the_work_line(self):
+        from utils.requirements_extra import cite
+        self.assertEqual(cite("Python", self.RESUME)["line"], 3)
+
+    def test_some_of_several_skills_is_partly(self):
+        from agents.fit_analyzer import FitAnalyzerAgent
+        jd = {"mandatory_skills": [{"requirement": "Docker and Kubernetes"}, {"requirement": "Python"}]}
+        rows = FitAnalyzerAgent.__new__(FitAnalyzerAgent)._generate_failsafe_fit(self.RESUME, jd)["requirements_matrix"]
+        self.assertEqual([r["verdict"] for r in rows], ["Partly", "Met"])
+        self.assertIn("line 3", rows[1]["evidence_or_gap"])
+
+
 if __name__ == "__main__":
     unittest.main()
