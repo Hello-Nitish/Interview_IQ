@@ -1,6 +1,7 @@
 import json
 import math
 from agents.base_agent import BaseAgent
+from utils.requirements_extra import other_evidence
 from utils.heuristic_extractors import DEGREE_PATTERN, extract_years_of_experience, requirement_matches
 
 class FitAnalyzerAgent(BaseAgent):
@@ -190,7 +191,14 @@ Return a JSON object with this exact structure:
                     continue
                 context = item.get("context", "") if isinstance(item, dict) else ""
                 matched = requirement_matches(req_name, evidence_terms)
-                if matched:
+                # A years requirement is decided by the dated jobs, not by a shared word.
+                if isinstance(item, dict) and item.get("min_years") and resume_profile.get("total_experience_years") is not None \
+                        and resume_profile["total_experience_years"] < item["min_years"]:
+                    matched = False
+                found = None if matched else other_evidence(item, req_name, resume_profile)
+                if found:
+                    matched, evidence = True, found
+                elif matched:
                     evidence = f"Present: resume lists a matching skill or project tool for {req_name}."
                 elif category == "Mandatory":
                     evidence = f"Missing: no matching skill, tool or project found in the resume for {req_name}."
@@ -212,7 +220,8 @@ Return a JSON object with this exact structure:
         matched_mandatory = [r for r in mandatory_items if r["status"] == "Matched"]
         total_mandatory = len(mandatory_items)
         match_pct = round((len(matched_mandatory) / total_mandatory) * 100, 1) if total_mandatory else 0.0
-        readiness_score = round(min(88.0, max(40.0, 40.0 + (match_pct * 0.45))), 1) if total_mandatory else 40.0
+        # No floor or cap: without a model, readiness is the evidence match and nothing more.
+        readiness_score = match_pct
 
         years = extract_years_of_experience(" ".join(
             [str(resume_profile.get("summary") or "")] +
@@ -268,7 +277,7 @@ Return a JSON object with this exact structure:
             "placement_readiness_score": readiness_score,
             # L5: the offline readiness is a fixed formula, not an assessment; say so wherever it is shown.
             "placement_readiness_basis": "offline_estimate",
-            "placement_readiness_note": "Offline estimate: 40 + 0.45 x technical match, kept between 40 and 88. It is not an AI review; add a Gemini key for a full assessment.",
+            "placement_readiness_note": "Offline estimate: equal to the technical match. It is not an AI review; add a Gemini key for a full assessment.",
             "summary": summary,
             "candidate_details": {
                 "name": candidate_name,

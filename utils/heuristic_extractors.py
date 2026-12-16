@@ -22,7 +22,7 @@ SECTION_HEADINGS = {
     "education": ("education", "academic", "academic background", "education & training", "academics",
                   "academic qualifications", "educational qualifications"),
     "experience": ("experience", "work experience", "employment", "internship", "professional experience",
-                   "employment history", "work history", "internships"),
+                   "employment history", "work history", "internships", "career history", "relevant experience"),
     "projects": ("projects", "project experience", "key projects", "academic projects", "selected projects"),
     "skills": ("skills", "technical skills", "core competencies", "competencies", "key skills"),
     "certifications": ("certification", "certifications", "licenses", "courses", "certifications & achievements",
