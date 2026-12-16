@@ -152,7 +152,7 @@ or zipping that pair gives a portable app that needs no Python on the target mac
 with the WebView2 runtime). The build is not code-signed, so Windows SmartScreen warns on first run.
 On the first run, choose "More info", then "Run anyway". Check the installer before running it, using
 `Get-FileHash build\bin\InterviewIQ-amd64-installer.exe -Algorithm SHA256`; the SHA-256 of the current build is
-`21f4cef746d14bbbf7cf5cfda8387ad043c0e1c79af50ee0fdf58acfaae1d35b`.
+`265afbd362067cba84363806e807128e47e1c1f0874e2a192c2be94683b6935a`.
 A packaged app keeps its data in `%LOCALAPPDATA%\InterviewIQ`. Scanned-PDF OCR is left out unless you
 build with `--with-ocr`. A better engine, OCRia-nano, is used first when installed: `pip install liteparse`, then
 `lit models pull ocria-nano`. For a release build that reads scans, run `python scripts/build_sidecar.py --with-ocria`
