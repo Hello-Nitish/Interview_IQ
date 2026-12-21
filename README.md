@@ -10,6 +10,10 @@
 [![CI](https://github.com/Hello-Nitish/Interview_IQ/actions/workflows/ci.yml/badge.svg)](https://github.com/Hello-Nitish/Interview_IQ/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+<p align="center">
+  <img src=".github/readme/hero.svg" width="100%" alt="InterviewIQ: a resume and a job description flow into a fit analysis, then a readiness score and a 7-day plan." />
+</p>
+
 ---
 
 ## 📖 Executive Summary
@@ -44,6 +48,10 @@ The platform is built on a **Go + Wails v2 + React 18 + TypeScript + Tailwind CS
 
 ## 🔄 The 6-Step Preparation Pipeline
 
+<img src=".github/readme/pipeline.svg" width="100%" alt="The six steps: onboard, fit analysis, questions, test and voice, readiness, 7-day plan." />
+
+The cards above light up in order. Each step feeds the next, and the details are below.
+
 1. **Step 1: Resume & Job Description Onboarding with Multi-Agent Semantic Synthesis**
    - Ingests candidate resumes and job descriptions with automated validation and heuristic fallbacks.
    - Real-time pipeline tracker showing progress across profile ingestion, JD extraction, company intelligence retrieval, fit calculation, question formulation and 30-MCQ test synthesis.
@@ -76,7 +84,36 @@ The platform is built on a **Go + Wails v2 + React 18 + TypeScript + Tailwind CS
 
 ---
 
+## 🔬 Inside the test, the score and the plan
+
+### Timed test and voice simulator
+
+<img src=".github/readme/test.svg" width="100%" alt="A 30-minute exam ring, a live voice waveform and analytics chips for pacing, filler words and STAR score." />
+
+The exam runs for 30 minutes with 30 scenario-based questions. Alongside it, the voice simulator tracks speaking pace (words per minute), filler words and STAR-framework structure, and a focus-loss alert flags when the exam window loses attention.
+
+### How readiness is scored
+
+<img src=".github/readme/readiness.svg" width="100%" alt="Readiness formula animation: 0.45 times fit score plus 0.55 times test score, with example values." />
+
+Readiness blends the fit score (how well the resume matches the role) with the test score, weighted 45% and 55%. The numbers in the animation are examples that explain the formula, not real results.
+
+### The 7-day plan
+
+<img src=".github/readme/plan.svg" width="100%" alt="Seven day tiles: days 1 to 3 high-priority gaps, days 4 and 5 medium gaps, day 6 drills, day 7 mock exam." />
+
+Days 1 to 3 go to the highest-priority gaps, days 4 and 5 to medium gaps, day 6 to targeted question drills and day 7 to a mock-exam dress rehearsal.
+
+---
+
 ## 🏛️ Modern Architecture Overview
+
+<img src=".github/readme/architecture.svg" width="100%" alt="Architecture: React UI, Go and Wails supervisor, Python sidecar, Google Gemini and SQLite." />
+
+The React interface talks to a local Python sidecar over HTTP with a bearer token. A Go and Wails supervisor launches the sidecar and checks its health. The sidecar runs embeddings, speech analytics and the multi-agent orchestrator, calls Google Gemini and stores results in SQLite.
+
+<details>
+<summary>Mermaid version of the diagram</summary>
 
 ```mermaid
 flowchart TD
@@ -115,6 +152,8 @@ flowchart TD
     Orchestrator --> SQLite
 ```
 
+</details>
+
 ---
 
 ## 🚀 Quick Start Guide
@@ -138,6 +177,8 @@ launch.bat
 2. Starts the Python DirectML Sidecar in the background on port 8000.
 3. Checks readiness via `/health`.
 4. Opens the app in standalone window mode through Microsoft Edge (`--app=http://127.0.0.1:8000`) or Chrome.
+
+<img src=".github/readme/start.svg" width="100%" alt="Illustrative terminal: launch.bat finds Python, starts the sidecar, checks health and opens the app." />
 
 ### Desktop app (Windows)
 Build it from the project folder. You need Go, the Wails CLI, Node.js and `pip install pyinstaller`.
