@@ -23,9 +23,13 @@ def clean_requirements(items: Any) -> List[Dict[str, Any]]:
         override = item.get("override") or ""
         if override not in ("",) + VERDICTS:
             raise ValueError("Unknown verdict.")
+        weight = item.get("weight", 1)
+        if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 5:
+            raise ValueError("Weight must be a whole number from 1 to 5.")
         if text and text.lower() not in seen:
             seen.add(text.lower())
-            out.append({"requirement": text, "must": item.get("must") is not False, "override": override})
+            out.append({"requirement": text, "must": item.get("must") is not False, "override": override,
+                        "weight": weight})
     if not out:
         raise ValueError("Give at least one requirement.")
     return out
@@ -44,17 +48,22 @@ def review(profile: Dict[str, Any], items: List[Dict[str, Any]], role: str = "",
           "preferred_skills": [entry(i) for i in items if not i["must"]]}
     fit = FitAnalyzerAgent.__new__(FitAnalyzerAgent)._generate_failsafe_fit(profile, jd)
     wanted = {i["requirement"]: i["override"] for i in items}
+    weights = {i["requirement"]: i["weight"] for i in items}
     for row in fit["requirements_matrix"]:
         override = wanted.get(row["requirement"])
         if override:
             row["system_verdict"], row["verdict"], row["override"] = row["verdict"], override, override
             row["status"] = "Matched" if override == "Met" else (
                 "Missing" if row["category"] == "Mandatory" else "Missing (Pref)")
+    for row in fit["requirements_matrix"]:
+        row["weight"] = weights.get(row["requirement"], 1)
     must = [r for r in fit["requirements_matrix"] if r["category"] == "Mandatory"]
     met = sum(r["status"] == "Matched" for r in must)
-    pct = round(100 * met / len(must), 1) if must else 0.0
+    total = sum(r["weight"] for r in must)
+    # With every weight at 1 this is the usual matched-over-total; heavier requirements count for more.
+    pct = round(100 * sum(r["weight"] for r in must if r["status"] == "Matched") / total, 1) if total else 0.0
     fit.update(technical_match_pct=pct, placement_readiness_score=pct, reviewed=True,
-               summary=f"{met} of {len(must)} must-have requirements met ({pct}% technical match), after review.")
+               summary=f"{met} of {len(must)} must-have requirements met ({pct}% weighted technical match), after review.")
     return fit
 
 

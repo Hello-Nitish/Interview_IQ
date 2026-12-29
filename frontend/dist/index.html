@@ -2437,6 +2437,11 @@
         must.value = !r || r.category === "Mandatory" ? "1" : "0";
         must.setAttribute("aria-label", "Importance");
         line.appendChild(must);
+        const weight = el("select", "text-xs border border-slate-200 rounded-md px-2 py-1.5 review-weight");
+        [1, 2, 3, 4, 5].forEach((w) => weight.add(new Option(`Weight ${w}`, String(w))));
+        weight.value = String(r?.weight || 1);
+        weight.setAttribute("aria-label", "Weight");
+        line.appendChild(weight);
         const over = el("select", "text-xs border border-slate-200 rounded-md px-2 py-1.5 review-override");
         over.add(new Option("Verdict: automatic", ""));
         Object.keys(VERDICT_STYLE).forEach((v) => over.add(new Option(`Override: ${v}`, v)));
@@ -2470,6 +2475,7 @@
         requirement: row.querySelector(".review-text").value,
         must: row.querySelector(".review-must").value === "1",
         override: row.querySelector(".review-override").value,
+        weight: Number(row.querySelector(".review-weight").value),
       }));
       try {
         const res = await apiFetch(`${API_BASE}/api/analysis/review`, {

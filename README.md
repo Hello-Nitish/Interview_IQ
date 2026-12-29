@@ -2,7 +2,7 @@
 
 > *Don't Practice Questions. Experience the Interview.*
 
-[![Desktop](https://img.shields.io/badge/Desktop-Go%20%2B%20Wails%20v2-00ADD8.svg)](https://wails.io)
+[![Desktop](https://img.shields.io/badge/Desktop-Electron%20%2B%20TypeScript-47848F.svg)](https://www.electronjs.org)
 [![Frontend](https://img.shields.io/badge/Frontend-React%2018%20%7C%20TypeScript%20%7C%20Tailwind-38B2AC.svg)](https://react.dev)
 [![Sidecar](https://img.shields.io/badge/Sidecar-Python%20DirectML-FFD43B.svg)](https://github.com/microsoft/DirectML)
 [![Hardware](https://img.shields.io/badge/Acceleration-DirectX%2012%20DirectML-76B900.svg)](https://github.com/microsoft/DirectML)
@@ -19,14 +19,14 @@
 ## 📖 Executive Summary
 **InterviewIQ** is a multi-agent AI placement coach built for candidates preparing for campus and lateral hiring drives. Developed as a capstone project for the **MBA Digital Transformation (DT)** curriculum by **Nitish & Jeevana**, InterviewIQ moves past static question banks and blind ATS scanners. It combines multi-dimensional candidate evaluation, simulated interview practice and closed-loop diagnostic feedback.
 
-The platform is built on a **Go + Wails v2 + React 18 + TypeScript + Tailwind CSS** desktop architecture, backed by a local **Python DirectML Sidecar** microservice for on-device speech transcription, semantic embeddings and agent orchestration.
+The platform is a **TypeScript (Electron)** desktop app around a local **Python sidecar** that does all the analysis (the interface is a Tailwind web page served by the sidecar; a React port is in `frontend/src`). The sidecar handles resume reading, matching, speech transcription and agent orchestration for on-device speech transcription, semantic embeddings and agent orchestration.
 
 ### At a glance
 
 | | |
 | :--- | :--- |
 | **Platform** | Windows 10/11 desktop app |
-| **Core tech** | Go, Python, React, Google Gemini |
+| **Core tech** | TypeScript (Electron), Python, Google Gemini |
 | **Runs on** | Your machine, with a Gemini API key for the AI features |
 | **Status** | Capstone project. See the [open issues](https://github.com/Hello-Nitish/Interview_IQ/issues) |
 
@@ -117,7 +117,7 @@ The React interface talks to a local Python sidecar over HTTP with a bearer toke
 
 ```mermaid
 flowchart TD
-    subgraph UI ["Desktop Shell (Edge App Mode / Wails Webview)"]
+    subgraph UI ["Desktop Shell (Electron window)"]
         ReactApp["React 18 + TS + Tailwind Single-Page UI"]
         AudioSim["Web Audio API Mic Recorder & Waveform Canvas"]
         Proctor["30-Min Exam Timer & Focus Blur Proctor"]
@@ -125,7 +125,7 @@ flowchart TD
 
     subgraph DesktopRuntime ["Native Host Runtime"]
         Launch["launch.bat (Direct-Click Launcher)"]
-        Wails["Go Desktop Supervisor (main.go / app.go)"]
+        Shell["Electron main process (electron/src)"]
     end
 
     subgraph Sidecar ["Python DirectML Sidecar (Port 8000)"]
@@ -165,7 +165,7 @@ flowchart TD
 | **Windows 10 or 11** | WebView2 runtime is needed for the desktop window |
 | **Python 3** | Used by the sidecar. The launcher finds it in `.venv` or on PATH |
 | **Google Gemini API key** | Free key from [Google AI Studio](https://aistudio.google.com/). See `.env.example` for the settings the app reads |
-| **Go, Wails CLI, Node.js, PyInstaller** | Only needed if you build the desktop app from source |
+| **Node.js 22+, PyInstaller** | Only needed if you build the desktop app from source |
 
 ### Direct-Click Launcher (Windows)
 Double-click `launch.bat` in the project root, or run it from a terminal:
@@ -181,30 +181,27 @@ launch.bat
 <img src=".github/readme/start.svg" width="100%" alt="Illustrative terminal: launch.bat finds Python, starts the sidecar, checks health and opens the app." />
 
 ### Desktop app (Windows)
-Build it from the project folder. You need Go, the Wails CLI, Node.js and `pip install pyinstaller`.
+Build it from the project folder. You need Node.js and `pip install pyinstaller`.
 ```powershell
-python scripts/build_sidecar.py
+python scripts/build_sidecar.py --with-ocria
 ```
 ```powershell
-wails build
+cd electron
+npm ci
+npm run dist
 ```
-The result is `build/bin/InterviewIQ.exe` with its `sidecar/` folder. Keep the two together: copying
-or zipping that pair gives a portable app that needs no Python on the target machine (Windows 10 or 11
-with the WebView2 runtime). The build is not code-signed, so Windows SmartScreen warns on first run.
-On the first run, choose "More info", then "Run anyway". Check the installer before running it, using
-`Get-FileHash build\bin\InterviewIQ-amd64-installer.exe -Algorithm SHA256`; the SHA-256 of the current build is
-`265afbd362067cba84363806e807128e47e1c1f0874e2a192c2be94683b6935a`.
-A packaged app keeps its data in `%LOCALAPPDATA%\InterviewIQ`. Scanned-PDF OCR is left out unless you
-build with `--with-ocr`. A better engine, OCRia-nano, is used first when installed: `pip install liteparse`, then
-`lit models pull ocria-nano`. For a release build that reads scans, run `python scripts/build_sidecar.py --with-ocria`
-(adds about 100 MB). The OCRia-nano model is licensed for research and education use; this project is for student
-research and not commercial. Its licence and `THIRD_PARTY_NOTICES.txt` are installed in the app folder.
+The result is `build/electron/InterviewIQ-Setup-<version>.exe`, an installer for the current user (no administrator
+rights, no Python needed on the target computer). The build is not code-signed, so Windows SmartScreen warns on
+first run: choose "More info", then "Run anyway". Check the installer first with
+`Get-FileHash build\electron\InterviewIQ-Setup-3.0.0.exe -Algorithm SHA256`.
+The app keeps its data in `%LOCALAPPDATA%\InterviewIQ`; uninstalling keeps it. Scanned-PDF OCR uses the OCRia-nano
+model when the build has it (`--with-ocria`, about 100 MB). That model is licensed for research and education use;
+this project is for student research and not commercial. Its licence and `THIRD_PARTY_NOTICES.txt` are installed in
+the app folder.
 
-For a Windows installer, also install [NSIS](https://nsis.sourceforge.io/) and put `makensis` on PATH:
-```powershell
-wails build -nsis
-```
-`build/bin/InterviewIQ-amd64-installer.exe` installs for the current user, without administrator rights, into `%LOCALAPPDATA%\Programs\InterviewIQ`. Uninstalling keeps your data in `%LOCALAPPDATA%\InterviewIQ` and clears the app's window profile, including a remembered API key.
+To run from source without building: `cd electron && npm run start` (uses the project's `.venv`).
+
+Upgrading from 2.x: uninstall the old InterviewIQ first (Settings, Apps). Your data stays.
 
 ---
 
@@ -214,7 +211,7 @@ wails build -nsis
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
 ```
 ```powershell
-go test ./...
+cd electron; npm test
 ```
 Tests use throwaway databases and run without a Gemini key. CI (`.github/workflows/ci.yml`) also rebuilds the stylesheet, audits the HTML sinks and runs security scans.
 
@@ -233,18 +230,13 @@ Planned work and known issues are tracked in the [issue tracker](https://github.
 
 ## 📁 Repository Structure
 ```text
-├── app.go                     # Wails Go application lifecycle & sidecar bindings
-├── go.mod                     # Go module definitions
+├── electron/                  # TypeScript desktop shell: starts the engine, shows the UI, builds the installer
 ├── launch.bat                 # One-click Windows desktop launcher
-├── main.go                    # Go desktop window initialization & asset embed
-├── wails.json                 # Wails v2 desktop configuration
-├── internal/
-│   └── sidecar/               # Go sidecar manager, health probe, and HTTP client
 ├── frontend/                  # React 18 + TypeScript + Tailwind CSS application
 │   ├── dist/index.html        # Compiled standalone desktop UI bundle
 │   ├── package.json           # Frontend dependencies & build scripts
 │   ├── tailwind.config.js     # Tailwind CSS configuration
-│   └── src/                   # React components, pages, and Wails bridge
+│   └── src/                   # React port in progress (not the shipped UI)
 ├── sidecar/                   # Python DirectML sidecar microservice
 │   ├── server.py              # Starlette ASGI API server (port 8000)
 │   └── directml/              # DirectX 12 hardware acceleration modules
@@ -298,4 +290,4 @@ Released under the [MIT License](LICENSE).
 ## 👥 Developer Attribution
 - **Developed by Nitish & Jeevana**
 - Capstone Project for MBA Digital Transformation (DT) Curriculum
-- Powered by Go, Wails v2, React, Tailwind CSS, Python DirectML and Google Gemini
+- Powered by Electron, TypeScript, Tailwind CSS, Python DirectML and Google Gemini

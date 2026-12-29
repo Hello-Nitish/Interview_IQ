@@ -62,16 +62,22 @@ jobs:
       - name: Parser evaluation report
         run: python scripts/eval_parser.py
 
-  go:
-    name: Go shell (Windows)
+  desktop:
+    name: Desktop shell (TypeScript)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-node@v4
         with:
-          go-version-file: go.mod
-      - run: go vet ./...
-      - run: go test ./... -count=1
+          node-version: 22
+          cache: npm
+          cache-dependency-path: electron/package-lock.json
+      - run: npm ci
+        working-directory: electron
+      - run: npm run build
+        working-directory: electron
+      - run: npm test
+        working-directory: electron
 
   security:
     name: Security scans

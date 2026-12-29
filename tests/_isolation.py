@@ -19,5 +19,6 @@ os.environ["INTERVIEWIQ_SESSIONS_DIR"] = os.path.join(_TEST_ROOT, "sessions")
 
 # Tests must not load a downloaded model: results would depend on the machine.
 os.environ["INTERVIEWIQ_MODEL_DIR"] = os.path.join(_TEST_ROOT, "no-models")
+os.environ["INTERVIEWIQ_RERANK_DIR"] = os.path.join(_TEST_ROOT, "no-models")
 
 atexit.register(shutil.rmtree, _TEST_ROOT, ignore_errors=True)

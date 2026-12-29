@@ -2,7 +2,9 @@
 
 ## Run it
 
-1. Double-click `build\bin\InterviewIQ-amd64-installer.exe`.
+1. Double-click `build\electron\InterviewIQ-Setup-3.0.0.exe`.
+   (SHA-256 of the 3.0.0 installer: `397855BF7505C4EF64F852E9911FD4F93D7D5687FB242256873FD24872AD4A64`.
+   Uninstall any 2.x InterviewIQ first; your data stays.)
 2. Windows SmartScreen warns because the installer is not signed: choose **More info**, then **Run anyway**.
 3. Open **InterviewIQ** from the Start menu.
 4. Click **Instant Demo** to see the whole flow, or upload a resume and a job description and run the pipeline.
@@ -27,9 +29,9 @@ The live Gemini path has **not** been tested with a real key.
 
 ## Meaning match (optional, developer setup)
 
-"Check by hand" suggestions need the model files in `%LOCALAPPDATA%\InterviewIQ\models\qwen3-embedding`
-(`model.onnx`, `tokenizer.json`; copies are in `build\models\qwen3-embedding` on the build machine).
-The app works without them.
+"Check by hand" suggestions need model files in `%LOCALAPPDATA%\InterviewIQ\models\qwen3-embedding` and
+`...\qwen3-reranker` (`model.onnx`, `tokenizer.json`; copies are in `build\models` on the build machine,
+about 1.6 GB together). The app works without them.
 
 ## Your data
 
@@ -39,10 +41,10 @@ The app works without them.
 
 ```powershell
 .venv\Scripts\python.exe scripts\build_sidecar.py --with-ocria
-wails build -nsis
+cd electron; npm ci; npm run dist
 ```
 
-Tests: `python -m unittest discover -s tests -p "test_*.py"`, `go test ./...`,
+Tests: `python -m unittest discover -s tests -p "test_*.py"`, `cd electron; npm test`,
 `python scripts/benchmark.py`, `python scripts/eval_match.py`, `python scripts/eval_parser.py`.
 
 ## Known limits
@@ -51,6 +53,6 @@ Tests: `python -m unittest discover -s tests -p "test_*.py"`, `go test ./...`,
 - Skill finding is weak for fields outside the built-in lists unless the job asks in words the resume uses.
 - Without a Gemini key, exam questions test general judgement, not the subject, and are labelled so.
 - The installer is unsigned. It has been tested on one computer.
-- Not built from the 2.0 plan: the React and Electron rewrite, the typed API, the local text model,
-  the reranker, and editable weights.
+- Not built: a React interface (the shipped interface is still the Tailwind page; `frontend/src` is an unfinished port),
+  a typed API (FastAPI), and the local text model.
 - Licences: the OCR model is for research and education use; see `THIRD_PARTY_NOTICES.txt`.

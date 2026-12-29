@@ -48,5 +48,21 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(status, 400, json.loads(raw))
 
 
+class WeightTests(unittest.TestCase):
+    def test_heavier_requirements_count_for_more(self):
+        items = review.clean_requirements([{"requirement": "Python", "weight": 1},
+                                           {"requirement": "Kubernetes", "weight": 3}])
+        self.assertEqual(review.review(PROFILE, items)["technical_match_pct"], 25.0)
+
+    def test_equal_weights_keep_the_old_score(self):
+        items = review.clean_requirements([{"requirement": "Python"}, {"requirement": "Kubernetes"}])
+        self.assertEqual(review.review(PROFILE, items)["technical_match_pct"], 50.0)
+
+    def test_bad_weights_are_refused(self):
+        for bad in (0, 6, 1.5, "2", True):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                review.clean_requirements([{"requirement": "x", "weight": bad}])
+
+
 if __name__ == "__main__":
     unittest.main()
