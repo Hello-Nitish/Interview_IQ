@@ -94,7 +94,9 @@ jobs:
       - name: Bandit (medium severity and above)
         run: bandit -r agents orchestrator sidecar utils -ll -q
       - name: pip-audit (locked dependencies)
-        run: pip-audit -r requirements.lock --strict
+        # GHSA-rr9w-vmjp-9cg9 (Pillow ImageMath, no fixed release yet): nothing here or in a dependency calls
+        # ImageMath. Remove this ignore when Pillow publishes a fix.
+        run: pip-audit -r requirements.lock --strict --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: Secret scan
         uses: gitleaks/gitleaks-action@v2
         env:
