@@ -84,3 +84,8 @@ frontend/package.json.md5
 
 # Downloaded matching models
 build/models/
+
+# Electron shell
+electron/node_modules/
+electron/dist/
+build/electron/

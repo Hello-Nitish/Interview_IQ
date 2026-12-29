@@ -1,0 +1,71 @@
+{
+  "name": "interviewiq-desktop",
+  "version": "3.0.0",
+  "private": true,
+  "description": "InterviewIQ desktop shell: starts the Python engine and shows its interface.",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --win nsis --x64"
+  },
+  "author": "Nitish & Jeevana",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "electron-winstaller": false
+  },
+  "build": {
+    "appId": "com.interviewiq.desktop",
+    "productName": "InterviewIQ",
+    "copyright": "Copyright © 2026 Nitish and Jeevana",
+    "directories": {
+      "output": "../build/electron"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../build/bin/sidecar",
+        "to": "sidecar"
+      },
+      {
+        "from": "../THIRD_PARTY_NOTICES.txt",
+        "to": "THIRD_PARTY_NOTICES.txt"
+      },
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "../build/windows/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "InterviewIQ-Setup-${version}.exe"
+    }
+  }
+}

@@ -29,5 +29,18 @@ class SemanticTests(unittest.TestCase):
         self.assertEqual(out["technical_match_pct"], 0.0)
 
 
+class RerankTests(unittest.TestCase):
+    def test_the_second_model_can_drop_a_suggestion(self):
+        from utils import rerank
+        lines = ["Experience", "- Led a team of six"]
+        with mock.patch.object(semantic, "available", return_value=True), \
+                mock.patch.object(semantic, "best_line", return_value=(0, 0.9)), \
+                mock.patch.object(rerank, "available", return_value=True), \
+                mock.patch.object(rerank, "supports", return_value=0.001):
+            self.assertIsNone(semantic.suggest("People management", lines))
+            with mock.patch.object(rerank, "supports", return_value=0.9):
+                self.assertEqual(semantic.suggest("People management", lines)[0], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

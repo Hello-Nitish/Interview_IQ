@@ -6,6 +6,8 @@ import os
 from functools import lru_cache
 from typing import List, Optional, Tuple
 
+from utils import rerank
+
 import numpy as np
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -61,6 +63,9 @@ def best_line(requirement: str, lines: List[str]) -> Optional[Tuple[int, float]]
 # Measured with scripts/benchmark_meaning.py. At this level half of the unrelated lines still pass, so a
 # hit only asks the reader to look: it never counts as met and never changes a score.
 SUGGEST_AT = 0.352
+# Reranker yes-probability from scripts/benchmark_rerank.py: 100% right and no false matches on 32 reworded pairs.
+# The q4 build gives low probabilities, so this is far below 0.5. It confirms a suggestion; it never counts as met.
+RERANK_AT = 0.016
 
 
 def suggest(requirement: str, lines: List[str]) -> Optional[Tuple[int, str]]:
@@ -72,4 +77,6 @@ def suggest(requirement: str, lines: List[str]) -> Optional[Tuple[int, str]]:
     if not hit or hit[1] < SUGGEST_AT:
         return None
     number, line = bullets[hit[0]]
+    if rerank.available() and rerank.supports(requirement, line) < RERANK_AT:
+        return None   # the second model disagrees: drop the suggestion
     return number, line.strip()[:160]

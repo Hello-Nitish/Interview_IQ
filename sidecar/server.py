@@ -1097,7 +1097,12 @@ def main(argv=None) -> None:
     parser.add_argument("--port", type=int, default=8000, help="Port to listen on")
     parser.add_argument("--token", default=None,
                         help="Bearer token. Prefer the INTERVIEWIQ_TOKEN environment variable: argv is visible to other processes.")
+    parser.add_argument("--parent-pid", type=int, default=None,
+                        help="Exit when this process ends (the desktop app that started the engine).")
     args = parser.parse_args(argv)
+    if args.parent_pid:
+        from sidecar.parent_watch import watch
+        watch(args.parent_pid)
 
     token = args.token or os.environ.get("INTERVIEWIQ_TOKEN") or None
     run_server(host=args.host, port=args.port, token=token)
