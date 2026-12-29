@@ -3,6 +3,8 @@
 ## Run it
 
 1. Double-click `build\electron\InterviewIQ-Setup-3.0.0.exe`.
+   (SHA-256 of the 3.0.0 installer: `397855BF7505C4EF64F852E9911FD4F93D7D5687FB242256873FD24872AD4A64`.
+   Uninstall any 2.x InterviewIQ first; your data stays.)
 2. Windows SmartScreen warns because the installer is not signed: choose **More info**, then **Run anyway**.
 3. Open **InterviewIQ** from the Start menu.
 4. Click **Instant Demo** to see the whole flow, or upload a resume and a job description and run the pipeline.
