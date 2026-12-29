@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0 (2026-12-29)
+
+- Desktop shell rewritten in TypeScript (Electron). The Go and Wails shell is removed (tag `wails-final`).
+  The engine now ends by itself if the app is killed; the window blocks outside navigation and only the
+  app's own page may use the microphone.
+- Requirement weights (1 to 5) in the review screen.
+- A second local model (reranker) confirms "Check by hand" suggestions.
+- Installer: `InterviewIQ-Setup-3.0.0.exe`. Uninstall any 2.x install first; data is kept.
+
 ## 2.1.0 (2026-12-16)
 
 - Editable requirements, verdict overrides and rescoring on the fit report.

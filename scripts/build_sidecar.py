@@ -5,7 +5,7 @@ the Go shell looks for it: build/bin/sidecar/sidecar.exe.
 
     pip install pyinstaller          (dev tool only; not in requirements.txt)
     python scripts/build_sidecar.py
-    wails build                      (the shell finds build/bin/sidecar/ next to InterviewIQ.exe)
+    cd electron && npm run dist      (packs build/bin/sidecar/ into the installer)
 
 Read-only resources are bundled at the same relative paths the code already uses (frontend/dist,
 data/keyword_synonyms.json, data/rubrics). The database, saved sessions and audit log are not
