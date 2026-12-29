@@ -47,6 +47,12 @@ cd electron; npm ci; npm run dist
 Tests: `python -m unittest discover -s tests -p "test_*.py"`, `cd electron; npm test`,
 `python scripts/benchmark.py`, `python scripts/eval_match.py`, `python scripts/eval_parser.py`.
 
+## To do when a fix appears
+
+- The security scan in `.github/workflows/ci.yml` ignores Pillow advisory GHSA-rr9w-vmjp-9cg9 (`ImageMath`, no
+  fixed release at the time of writing). Nothing here calls `ImageMath`. When Pillow publishes a fix, update
+  `requirements.lock` and delete the `--ignore-vuln` flag.
+
 ## Known limits
 
 - Accuracy is measured only on generated resumes. Check verdicts before relying on them.
