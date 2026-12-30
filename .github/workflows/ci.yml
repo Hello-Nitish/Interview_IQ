@@ -98,6 +98,6 @@ jobs:
         # ImageMath. Remove this ignore when Pillow publishes a fix.
         run: pip-audit -r requirements.lock --strict --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: Secret scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
